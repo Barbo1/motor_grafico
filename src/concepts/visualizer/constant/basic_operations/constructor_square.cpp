@@ -1,0 +1,25 @@
+#include "../../../../../headers/concepts/visualizer.hpp"
+#include <SDL2/SDL_render.h>
+#include <cstdint>
+#include <vulkan/vulkan_core.h>
+
+template<>
+Visualizer<FIG_CONSTANT>::Visualizer (Global* glb, int height, int width, int* error) noexcept {
+  this->index = -1;
+  this->alpha = 1.f;
+  
+  std::size_t size = height * width * sizeof(uint32_t);
+  this->texture = vulkan_create_image(
+    glb->device, 
+    glb->memdev, 
+    glb->swap_chain_info,
+    height, 
+    width, 
+    size, 
+    glb->actual_offset, 
+    error
+  );
+  if (*error < 0) { *error = -1; return; }
+
+  this->index = glb->new_index_image ();
+}

@@ -2,132 +2,105 @@
 #include <SDL2/SDL_pixels.h>
 #include <SDL2/SDL_render.h>
 #include <cstdint>
+#include <string_view>
 
-float GlyphsSystem::fill (std::u16string_view str, uint16_t size, SDL_Color color, SDL_Texture* texture) {
+float GlyphsSystem::fill (
+  std::u16string_view str, 
+  uint16_t size, 
+  SDL_Color color, 
+  Visualizer<FIG_CONSTANT>& texture, 
+  int* error,
+  float xdev
+) {
+
   const float sizef = static_cast<float>(size);
   const Uint32 colori = 
-    ((Uint32)color.r << 24) & 
-    ((Uint32)color.g << 16) & 
-    ((Uint32)color.b << 8) & 
-    (Uint32)color.a;
-
-  for (const char16_t& character: str) {
-    uint32_t key = GlyphsSystem::get_key(character, size, colori);
-    auto founded = this->cached_glyphs.find(key);
-
-    if (founded == this->cached_glyphs.end() && this->is_meta) {
-      SDL_Surface* sur = this->raster (character, size, color);
-      SDL_Texture* tex = SDL_CreateTextureFromSurface(glb->get_render(), sur);
-      uint32_t w = sur->w;
-      uint32_t h = sur->h;
-      SDL_FreeSurface (sur);
-      this->cached_glyphs.insert ({key, TTFCachedGlyphInfo {tex, w, h}});
-    }
-  }
-
-  int h;
-  SDL_QueryTexture(texture, nullptr, nullptr, nullptr, &h);
-  const float dimy2 = static_cast<float>(h) * 0.5f;
-
-  float xposition = 0.f;
-
-  SDL_Texture* actual_target = SDL_GetRenderTarget(glb->get_render());
-  SDL_SetRenderTarget(glb->get_render(), texture);
-  SDL_RenderClear(glb->get_render());
-
-  for (const char16_t& character: str) {
-    uint32_t key = GlyphsSystem::get_key(character, size, colori);
-    auto founded = this->cached_glyphs.find(key);
-
-    if (founded != this->cached_glyphs.end()) {
-      int pos = this->mapping[character];
-      const ttf_glyph_data& data = this->glyphs[pos];
-
-      SDL_Rect dst = SDL_Rect {
-        .x = static_cast<int>(std::fmaf(data.left_bearing, sizef, xposition)),
-        .y = static_cast<int>(std::round(
-          dimy2 - 
-          sizef * (data.bounding_box.second.y() + 0.1f) + 
-          sizef * this->line_height * 0.25f
-        )),
-        .w = static_cast<int>(founded->second.w),
-        .h = static_cast<int>(founded->second.h)
-      };
-      SDL_RenderCopy(glb->get_render(), founded->second.tex, nullptr, &dst);
-
-      xposition += sizef * this->advance_widths[
-        std::min(pos, static_cast<int>(this->advance_widths.size()-1))
-      ];
-    }
-  }
-
-  SDL_SetRenderTarget(glb->get_render(), actual_target);
-
-  return xposition;
-}
-
-
-float GlyphsSystem::fill (std::string_view str, uint16_t size, SDL_Color color, SDL_Texture* texture) {
-  const float sizef = static_cast<float>(size);
-  const Uint32 colori = 
-    ((Uint32)color.r << 24) & 
-    ((Uint32)color.g << 16) & 
-    ((Uint32)color.b << 8) & 
+    ((Uint32)color.r << 24) | 
+    ((Uint32)color.g << 16) | 
+    ((Uint32)color.b << 8) | 
     (Uint32)color.a;
 
   for (uint32_t i = 0; i < str.size(); i++) {
     const char16_t& character = static_cast<char16_t>(str[i]);
-    uint32_t key = GlyphsSystem::get_key(character, size, colori);
-    auto founded = this->cached_glyphs.find(key);
+    uint64_t key = GlyphsSystem::get_key(character, size, colori);
+    if (!this->cached_glyphs.contains(key) && this->is_meta) {
 
-    if (founded == this->cached_glyphs.end() && this->is_meta) {
+      Visualizer<FIG_CONSTANT> tex;
       SDL_Surface* sur = this->raster (character, size, color);
-      SDL_Texture* tex = SDL_CreateTextureFromSurface(glb->get_render(), sur);
-      uint32_t w = sur->w;
-      uint32_t h = sur->h;
-      SDL_FreeSurface (sur);
-      this->cached_glyphs.insert ({key, TTFCachedGlyphInfo {tex, w, h}});
+      if (sur != nullptr) {
+        uint32_t w = sur->w;
+        uint32_t h = sur->h;
+
+        std::size_t image_size = h * w * sizeof(uint32_t);
+        ImageGPU image = vulkan_create_image (
+          this->glb->device, 
+          this->glb->memdev, 
+          this->glb->swap_chain_info,
+          h, 
+          w, 
+          image_size, 
+          this->glb->actual_offset, 
+          error
+        );
+        if (*error < 0) {
+          SDL_FreeSurface (sur);
+          *error = -1;
+          return 0;
+        }
+
+        vulkan_charge_image (
+          this->glb->device, 
+          this->glb->memdev, 
+          this->glb->swap_chain_info, 
+          image, 
+          (void*)sur->pixels, 
+          image_size, 
+          error
+        );
+        SDL_FreeSurface (sur);
+        if (*error < 0) {
+          *error = -2;
+          return 0;
+        }
+
+        tex.texture = image;
+        tex.alpha = 1.f;
+        tex.index = glb->new_index_image();
+      }
+
+      this->cached_glyphs.insert ({key, tex});
     }
   }
 
-  int h;
-  SDL_QueryTexture(texture, nullptr, nullptr, nullptr, &h);
-  const float dimy2 = static_cast<float>(h) * 0.5f;
+  const float dimy = static_cast<float>(texture.texture.height);
+  float xposition = xdev;
 
-  float xposition = 0.f;
-
-  SDL_Texture* actual_target = SDL_GetRenderTarget(glb->get_render());
-  SDL_SetRenderTarget(glb->get_render(), texture);
-  SDL_RenderClear(glb->get_render());
-
-  for (uint32_t i = 0; i < str.size(); i++) {
-    const char16_t& character = static_cast<char16_t>(str[i]);
-    uint32_t key = GlyphsSystem::get_key(character, size, colori);
+  uint64_t i = 0;
+  while (i < str.size () && xposition < texture.texture.width) {
+    char16_t character = str[i];
+    uint64_t key = GlyphsSystem::get_key (character, size, colori);
     auto founded = this->cached_glyphs.find(key);
+    auto pos = this->mapping.find(character);
 
-    if (founded != this->cached_glyphs.end()) {
-      int pos = this->mapping[character];
-      const ttf_glyph_data& data = this->glyphs[pos];
+    if (
+      pos != this->mapping.end() && 
+      pos->second < this->glyphs.size() &&
+      founded != this->cached_glyphs.end ()
+    ) {
+      const ttf_glyph_data& data = this->glyphs[pos->second];
 
-      SDL_Rect dst = SDL_Rect {
-        .x = static_cast<int>(std::fmaf(data.left_bearing, sizef, xposition)),
-        .y = static_cast<int>(std::round(
-          dimy2 - 
-          sizef * (data.bounding_box.second.y() + 0.1f) + 
-          sizef * this->line_height * 0.25f
-        )),
-        .w = static_cast<int>(founded->second.w),
-        .h = static_cast<int>(founded->second.h)
-      };
-      SDL_RenderCopy(glb->get_render(), founded->second.tex, nullptr, &dst);
+      const Dir2 mid_point = data.bounding_box.second + data.bounding_box.first;
+      float x = data.left_bearing * sizef + xposition + 0.5f * data.bounding_box.second.x() * sizef;
+      float y = 0.5f * (dimy + sizef * (this->ascent + this->descent - mid_point.y()));
 
-      xposition += sizef * this->advance_widths[
-        std::min(pos, static_cast<int>(this->advance_widths.size()-1))
+      glb->record_image_ext (founded->second.texture, founded->second.index, Dir2 (x, y));
+      xposition += sizef * this->advance_widths [
+        std::min (pos->second, static_cast<uint16_t> (this->advance_widths.size () - 1))
       ];
     }
+    i++;
   }
 
-  SDL_SetRenderTarget(glb->get_render(), actual_target);
-
+  *error = 0;
   return xposition;
 }

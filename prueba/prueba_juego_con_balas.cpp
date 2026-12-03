@@ -3,7 +3,7 @@
 #include "../headers/concepts/visualizer.hpp"
 #include "../headers/concepts/image_modifier.hpp"
 #include "../headers/concepts/collision.hpp"
-#include "../headers/concepts/lights.hpp"
+#include "../headers/concepts/gui.hpp"
 #include "../headers/pr_objects/square.hpp"
 #include "../headers/pr_objects/line.hpp"
 #include "../headers/pr_objects/projectile.hpp"
@@ -14,8 +14,19 @@
 #include <cstdint>
 #include <iostream>
 #include <cmath>
+#include <string>
 
-void configure_glyph_system (GlyphsSystem* gs) {
+std::u16string intToU16String(int value) {
+  std::string str = std::to_string(value);
+  return std::u16string(str.begin(), str.end());
+}
+
+std::u16string floatToU16String(float value) {
+  std::string str = std::to_string(value);
+  return std::u16string(str.begin(), str.end());
+}
+
+void configure_glyph_system (GlyphsSystem* gs, int* error) {
   SDL_Color color = SDL_Color {255,255,255,255};
   constexpr std::array<char16_t, 26 + 26 + 10 + 8> characters = {
     u'A', u'B', u'C', u'D', u'E', u'F', u'G', u'H', u'I', u'J',
@@ -30,8 +41,11 @@ void configure_glyph_system (GlyphsSystem* gs) {
 
     u'_', u'?', u'!', u':', u',', u'.', u'/', u' '
   };
-  for (const auto& character: characters)
-    gs->cache(character, 20, color);
+  for (const auto& character: characters) {
+    gs->cache(character, 30, color, error);
+    if (*error < 0)
+      return;
+  }
   gs->clear_meta();
 }
 
@@ -48,21 +62,29 @@ Dir2 calculate_bound_curr_direction (
 
 int main () {
   std::string name = "Ventana";
-  Global* glb = Global::create(name, SDL_Color {30, 30, 30, 0});
+  int32_t error;
+  Global* glb = Global::create(name, SDL_Color {30, 30, 30, 0}, 1100, 3, &error);
+  if (error < 0) {
+    std::cout << "error al inicializar." << std::endl;
+    std::exit(-1);
+  }
+
   Arena arena = Arena(1000*1000*8);
   DynamicalArena darena = DynamicalArena(10000*8);
 
   uint32_t width = glb->get_width();
   uint32_t height = glb->get_height();
-  Dir2 screen_dims = Dir2 (static_cast<int>(width), static_cast<int>(height));
   
-  int32_t error;
   GlyphsSystem gs (glb, &arena, "../fuentes_letras/Nostard-Medium.ttf", &error);
   if (error < 0) {
     std::cout << "problema al cargar fuentes de letra." << std::endl;
     return -1;
   }
-  configure_glyph_system (&gs);
+  configure_glyph_system (&gs, &error);
+  if (error < 0) {
+    std::cout << "problema al cargar letras en memoria." << std::endl;
+    return -1;
+  }
 
   const Uint8* key_array = SDL_GetKeyboardState(nullptr);
   bool cont = true;
@@ -82,11 +104,11 @@ int main () {
   };
 
   struct SquareElement {
-    Visualizer<D2FIG> texture;
+    Visualizer<FIG_CONSTANT> texture;
     Square physical_body;
   };
   struct Canion {
-    Visualizer<D2FIG> rotation_engine;
+    Visualizer<FIG_CONSTANT> rotation_engine;
     float width, height;
   };
  
@@ -94,11 +116,11 @@ int main () {
   // informacion del jugados
   
   SquareElement player = SquareElement {
-    .texture = ImageModifier::square(40, 40, color).cast(glb),
+    .texture = ImageModifier::square(40, 40, color).cast(glb, &error),
     .physical_body = Square(AngDir2 (20.f, 20.f, 0.f), 20, 20, 2.f)
   };
   Canion player_canion = Canion {
-    .rotation_engine = ImageModifier::circle(arena, 10, color).cast(glb),
+    .rotation_engine = ImageModifier::circle(arena, 10, color).cast(glb, &error),
     .width = 4.f,
     .height = 20.f
   };
@@ -109,11 +131,11 @@ int main () {
 
   std::array<SquareElement, 2> boxes = std::array<SquareElement, 2> {
     SquareElement {
-      .texture = ImageModifier::square(200, 100, color).cast(glb),
+      .texture = ImageModifier::square(200, 100, color).cast(glb, &error),
       .physical_body = Square(AngDir2 (600.f, 400.f, 0.f), 100, 50, 200.f, false)
     },
     SquareElement {
-      .texture = ImageModifier::square(80, 80, color).cast(glb),
+      .texture = ImageModifier::square(80, 80, color).cast(glb, &error),
       .physical_body = Square(AngDir2 (300.f, 200.f, 0.f), 40, 40, 200.f, false)
     }
   };
@@ -123,7 +145,7 @@ int main () {
   
   struct Bullet {
     ParticleSource<PS_EXPLOSION, 4, FT_LINEAR_N, FT_LINEAR_N> particles;
-    Visualizer<D2FIG> texture;
+    Visualizer<FIG_CONSTANT> texture;
     Projectile physical_body;
     uint32_t many_collisions;
     bool present;
@@ -132,8 +154,8 @@ int main () {
 
   const float bullet_radio = 4.f;
   const float bullet_mass = 50.f;
-  Visualizer<D2FIG> bullet_img = ImageModifier::circle(arena, bullet_radio, cian).cast(glb);
-  Visualizer<D2FIG> bullet_particles_img = ImageModifier::square(2, 2, cian).cast(glb);
+  Visualizer<FIG_CONSTANT> bullet_img = ImageModifier::circle(arena, bullet_radio, cian).cast(glb, &error);
+  Visualizer<FIG_CONSTANT> bullet_particles_img = ImageModifier::square(2, 2, cian).cast(glb, &error);
 
   for (uint32_t i = 0; i < bullets.size(); i++) {
     bullets[i] = Bullet {
@@ -157,7 +179,7 @@ int main () {
   // Enemies.
 
   struct FlyingOrbs {
-    Visualizer<D2FIG> texture;
+    Visualizer<FIG_CONSTANT> texture;
     Circle physical_body;
     int32_t life;
     int32_t ticks_until_shot;
@@ -170,7 +192,7 @@ int main () {
     uint32_t gen_rand = glb->get_random() & 7;
     float radio = static_cast<float>(gen_rand + 30);
     enemies[0] = FlyingOrbs {
-      .texture = ImageModifier::circle(arena, radio, red).cast(glb),
+      .texture = ImageModifier::circle(arena, radio, red).cast(glb, &error),
       .physical_body = Circle (Dir2(600.f, 100.f), radio, 2.f),
       .life = 1 + (gen_rand > 4),
       .ticks_until_shot = ticks_until_shot_flying_orbs,
@@ -181,7 +203,7 @@ int main () {
     gen_rand = glb->get_random() & 7;
     radio = static_cast<float>(gen_rand + 30);
     enemies[1] = FlyingOrbs {
-      .texture = ImageModifier::circle(arena, radio, red).cast(glb),
+      .texture = ImageModifier::circle(arena, radio, red).cast(glb, &error),
       .physical_body = Circle (Dir2(400.f, 400.f), radio, 2.f),
       .life = 1 + (gen_rand > 4),
       .ticks_until_shot = ticks_until_shot_flying_orbs,
@@ -198,25 +220,25 @@ int main () {
     Dir2 D = Dir2(box.physical_body.dims);
     Dir2 P = Dir2(box.physical_body.dims).dir_mul(Dir2(-1.f, 1.f));
 
-    MaskObject* ret_new = darena.alloc_mo();
+    MaskObject* ret_new = darena.alloc<MaskObject>();
     ret_new->point1.store(pos + D);
     ret_new->point2.store(pos + P);
     ret_new->next = segments.obj;
     segments.obj = ret_new;
 
-    ret_new = darena.alloc_mo();
+    ret_new = darena.alloc<MaskObject>();
     ret_new->point1.store(pos + D);
     ret_new->point2.store(pos - P);
     ret_new->next = segments.obj;
     segments.obj = ret_new;
     
-    ret_new = darena.alloc_mo();
+    ret_new = darena.alloc<MaskObject>();
     ret_new->point1.store(pos - D);
     ret_new->point2.store(pos + P);
     ret_new->next = segments.obj;
     segments.obj = ret_new;
 
-    ret_new = darena.alloc_mo();
+    ret_new = darena.alloc<MaskObject>();
     ret_new->point1.store(pos - D);
     ret_new->point2.store(pos - P);
     ret_new->next = segments.obj;
@@ -226,42 +248,115 @@ int main () {
   }
 
   std::vector<std::pair<Light, MaskObjectList>> light_info = {
-    std::pair<Light, MaskObjectList>{{
-      .focal_line = std::array<Dir2, 2>{Dir2(150.f, 10.f), Dir2(200.f, 10.f)},
-      .position = Dir2(175.f, -15.f),
-      .color = {.r = 1.0f, .g = 1.0f, .b = 1.0f},
-      .intensity = 100.f,
+  {
+    Light {
+      .focal_line = {MemDir2(150.f, 10.f), MemDir2(200.f, 10.f)},
+      .color = {.r = 1.0f, .g = 1.0f, .b = 1.0f, .p = 0.f},
+      .position = MemDir2(175.f, -15.f),
+      .intensity = 0.95f,
       .attenuation = 0.005f,
       .type = LightType::LT_FOCALIZED
     }, segments
-  }, {{
-      .focal_line = std::array<Dir2, 2>(),
-      .position = Dir2(175.f, 10.f),
-      .color = {.r = 1.0f, .g = 1.0f, .b = 1.0f},
-      .intensity = 60.f,
+  }, {
+    Light {
+      .focal_line = {},
+      .color = {.r = 1.0f, .g = 1.0f, .b = 1.0f, .p = 0.f},
+      .position = MemDir2(175.f, 10.f),
+      .intensity = 0.9f,
       .attenuation = 0.1f,
       .type = LightType::LT_CENTERD
-  }, segments
-  }, {{
-      .focal_line = std::array<Dir2, 2>(),
-      .position = Dir2(0.f, 0.f),
-      .color = {.r = 1.0f, .g = .0f, .b = .0f},
-      .intensity = 70.f,
+    }, segments
+  }, {
+    Light {
+      .focal_line = {},
+      .color = {.r = 1.0f, .g = .0f, .b = .0f, .p = 0.f},
+      .position = MemDir2(0.f, 0.f),
+      .intensity = 0.95f,
       .attenuation = 0.01f,
       .type = LightType::LT_CENTERD
-  }, segments
-  }, {{
-      .focal_line = std::array<Dir2, 2>(),
-      .position = Dir2(0.f, 0.f),
-      .color = {.r = 1.0f, .g = .0f, .b = .0f},
-      .intensity = 70.f,
+    }, segments
+  }, {
+    Light {
+      .focal_line = {},
+      .color = {.r = 1.0f, .g = .0f, .b = .0f, .p = 0.f},
+      .position = MemDir2(0.f, 0.f),
+      .intensity = 0.95f,
       .attenuation = 0.01f,
       .type = LightType::LT_CENTERD
     }, segments
   }};
-  
-  ViewMask view_0 (glb->get_width(), glb->get_height());
 
+
+  // gui information
+  Dir2 label_dims = Dir2(40.f, 40.f);
+  Visualizer<FIG_CONSTANT> label_1_back =
+    ImageModifier::square(
+      label_dims.y() + 10.f, 
+      label_dims.x() + 10.f, 
+      SDL_Color { .r=30, .g=30, .b=30, .a =255 }
+    ).cast(glb, &error);
+  Label label_1 (
+    glb,
+    &gs,
+    arena,
+    [&] (Dir2 pos) { glb->record_image(label_1_back.texture, pos); },
+    Dir2(60.f, 60.f),
+    label_dims,
+    20,
+    SDL_Color {.r=255, .g=255, .b=255, .a=255},
+    SDL_Color {.r=20, .g=20, .b=20, .a=255},
+    30,
+    &error
+  );
+  if (error < 0) {
+    std::cout << "problema inicializando label." << std::endl;
+    return -1;
+  }
+
+  label_dims = Dir2(400.f, 40.f);
+  Visualizer<FIG_CONSTANT> label_2_back =
+    ImageModifier::square(
+      label_dims.y() + 10.f, 
+      label_dims.x() + 10.f, 
+      SDL_Color { .r=30, .g=30, .b=30, .a=255 }
+    ).cast(glb, &error);
+  Label label_2 (
+    glb,
+    &gs,
+    arena,
+    [&] (Dir2 pos) { glb->record_image(label_2_back.texture, pos); },
+    Dir2(width - 300.f, 80.f),
+    label_dims,
+    50,
+    SDL_Color {.r=255, .g=255, .b=255, .a=255},
+    SDL_Color {.r=20, .g=20, .b=20, .a=255},
+    30,
+    &error
+  );
+  if (error < 0) {
+    std::cout << "problema inicializando label." << std::endl;
+    return -1;
+  }
+
+  const std::vector<SDL_Scancode> keys = std::vector<SDL_Scancode> {
+    SDL_SCANCODE_A, SDL_SCANCODE_B, SDL_SCANCODE_C, SDL_SCANCODE_D,
+    SDL_SCANCODE_E, SDL_SCANCODE_F, SDL_SCANCODE_G, SDL_SCANCODE_H,
+    SDL_SCANCODE_I, SDL_SCANCODE_J, SDL_SCANCODE_K, SDL_SCANCODE_L,
+    SDL_SCANCODE_M, SDL_SCANCODE_N, SDL_SCANCODE_O, SDL_SCANCODE_P,
+    SDL_SCANCODE_Q, SDL_SCANCODE_R, SDL_SCANCODE_S, SDL_SCANCODE_T,
+    SDL_SCANCODE_U, SDL_SCANCODE_V, SDL_SCANCODE_W, SDL_SCANCODE_X,
+    SDL_SCANCODE_Y, SDL_SCANCODE_Z, SDL_SCANCODE_SPACE, SDL_SCANCODE_BACKSPACE,
+    SDL_SCANCODE_RIGHT, SDL_SCANCODE_LEFT, SDL_SCANCODE_RETURN
+  };
+  GuiComponent gui_inicio = GuiComponent(glb, 6, keys, &error);
+  if (error != 0) {
+    std::cout << "there is a problem with the gui" << std::endl;
+    std::exit(-1);
+  }
+
+  gui_inicio.add(&label_2);
+  gui_inicio.add(&label_1);
+  
 
   // general information in the program.
 
@@ -271,6 +366,7 @@ int main () {
   float bullet_velocity_norm = 1.7f;
   uint32_t max_bullet_quantity = 100;
   int32_t ratio_bullet_generation_ms = 300;
+  int32_t literaly_one_second = 1000;
 
   // program.
   int x_mouse, y_mouse;
@@ -281,8 +377,9 @@ int main () {
   int32_t time_to_next_bullet = ratio_bullet_generation_ms;
   float min_cos_angle_direction = std::cos(shot_aperture_angle);
   float aux_time_1 = 1.f, avg_time_1 = 0.f;
+  
+  glb->set_timer();
   while (cont) {
-    glb->time_bound();
 
     /* Evaluacion de eventos. */
     while (SDL_PollEvent(&event));
@@ -303,8 +400,39 @@ int main () {
       y_mouse
     );
 
+    // calculating the metrics to show in the screen.
+    if (literaly_one_second == 0) {
+      std::u16string aux_str = intToU16String(many_bullets) + u" : " + intToU16String(max_bullet_quantity);
+      label_1.set_text(aux_str);
+
+      float a = glb->get_time();
+      aux_time_1 += 1.f;
+      avg_time_1 += a;
+      std::u16string aux_str_3 = u"tiempo: " + floatToU16String(a) + u", avg: " + floatToU16String(avg_time_1 / aux_time_1);
+      label_2.set_text(aux_str_3);
+
+      literaly_one_second = 1000;
+    }
+
+    gui_inicio.test(&error);
+    if (error < 0) {
+      std::cout << "error en test de gui. Codigo: " << error << "." << std::endl;
+      std::exit(-1);
+    }
+
     /* Render of the objects. */
-    glb->begin_render();
+    glb->begin(&error);
+    if (error < 0) {
+      std::cout << "error comenzando command buffer. Codigo: " << error << "." << std::endl;
+      std::exit(-1);
+    }
+    
+      glb->calculate_light(arena, darena, light_info, &error);
+      if (error < 0) {
+        std::cout << "problema en calculo de luces. Codigo: " << error << "." << std::endl;
+        std::exit(-1);
+      }
+
       // set initial position.
       player.physical_body.position.store(Dir2(
         width * 0.04, 
@@ -326,46 +454,50 @@ int main () {
         canion_down_1, 
         canion_down_2
       };
-      print_polygon_c (glb, arena, player_canion_aux, color);
-      player_canion.rotation_engine.draw(glb, relative);
-      player.texture.draw(glb, player.physical_body.position);
-      
-      for (auto& box: boxes)
-        box.texture.draw(glb, box.physical_body.position);
 
-      for (auto& enemy: enemies)
-        if (enemy.present)
-          enemy.texture.draw(glb, enemy.physical_body.position);
+      glb->begin_recording();
 
-      for (auto& bullet: bullets) {
-        if (bullet.present)
-          bullet.texture.draw(glb, bullet.physical_body.position);
-        else if (bullet.particles.bursting())
-          bullet.particles.draw();
-      }
+        player_canion.rotation_engine.draw(glb, relative);
+        player.texture.draw(glb, player.physical_body.position);
+        
+        for (auto& box: boxes)
+          box.texture.draw(glb, box.physical_body.position);
 
-      light_info[0].first.focal_line[0] = canion_up_1;
-      light_info[0].first.focal_line[1] = canion_up_2;
-      light_info[0].first.position = direction.madd(player_canion.height - 10.f, relative);
-      light_info[1].first.position = canion_mouth;
+        for (auto& enemy: enemies)
+          if (enemy.present)
+            enemy.texture.draw(glb, enemy.physical_body.position);
 
-      if (enemies[0].present)
-        light_info[2].first.position = enemies[0].physical_body.position;
-      if (enemies[1].present)
-        light_info[3].first.position = enemies[1].physical_body.position;
-      
-      view_0.draw_light_mask (arena, darena, light_info, screen_dims, 200);
-      glb->apply_mask (view_0);
+        for (auto& bullet: bullets) {
+          if (bullet.present)
+            bullet.texture.draw(glb, bullet.physical_body.position);
+          else if (bullet.particles.bursting())
+            bullet.particles.draw();
+        }
 
-      std::string aux_str = std::to_string(many_bullets) + " : " + std::to_string(max_bullet_quantity);
-      gs.print (aux_str, 20, color, Dir2(20.f, 20.f));
-      
-      float a = glb->get_time();
-      aux_time_1 += 1;
-      avg_time_1 += a;
-      std::string aux_str_3 = "tiempo: " + std::to_string(a) + ", avg: " + std::to_string(avg_time_1 / aux_time_1);
-      gs.print (aux_str_3, 20, color, Dir2(width - 300.f, 80.f));
-    glb->end_render();
+        light_info[0].first.focal_line[0].store(canion_up_1);
+        light_info[0].first.focal_line[1].store(canion_up_2);
+        light_info[0].first.position.store(direction.madd(player_canion.height - 10.f, relative));
+        light_info[1].first.position.store(canion_mouth);
+
+        if (enemies[0].present)
+          light_info[2].first.position = enemies[0].physical_body.position;
+        if (enemies[1].present)
+          light_info[3].first.position = enemies[1].physical_body.position;
+
+        glb->record_present_image_ext(&error);
+        if (error < 0) {
+          std::cout << "problema en presentacion de imagenes. Codigo: " << error << "." << std::endl;
+          std::exit(-1);
+        }
+        glb->record_present_light();
+        gui_inicio.print();
+
+      glb->end_recording();
+    glb->end(&error);
+    if (error < 0) {
+      std::cout << "problema en end. Codigo: " << error << "." << std::endl;
+      std::exit(-1);
+    }
 
 
     // posicionar balas.
@@ -453,6 +585,9 @@ int main () {
         bullet.particles.calculate_movement(AngDir2());
     }
     
-    time_to_next_bullet = std::max(time_to_next_bullet - static_cast<int32_t>(glb->get_ticks()), 0);
+    int32_t delta_time = static_cast<int32_t>(glb->get_ticks());
+    time_to_next_bullet = std::max(time_to_next_bullet - delta_time, 0);
+    literaly_one_second = std::max(literaly_one_second - delta_time, 0);
+    glb->set_timer();
   }
 }

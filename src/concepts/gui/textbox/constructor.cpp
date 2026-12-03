@@ -1,5 +1,6 @@
 #include "../../../../headers/concepts/gui.hpp"
 #include <cmath>
+#include <cstdint>
 
 TextBox::TextBox (
   Global* glb,
@@ -10,6 +11,7 @@ TextBox::TextBox (
   Dir2 dims,
   uint32_t max_len,
   SDL_Color letter_color,
+  SDL_Color background_color,
   uint32_t letter_size,
   int* error
 ) noexcept:
@@ -18,42 +20,41 @@ TextBox::TextBox (
    position(position),
    dims(dims),
    letter_color(letter_color),
+   xdev(0),
    letter_size(letter_size),
    text_len(0),
    max_len(max_len),
    curr_pos(0),
    config(0),
    window_start(0),
-   window_end(1),
-   xdev(0.f)
+   window_end(1)
 {
-  this->text = arena.talloc<char>(max_len);
-  if (this->text == nullptr) {
-    if (error != nullptr)
-      *error = -1;
-    return;
-  }
-  this->text_area = SDL_CreateTexture(
-    glb->get_render(), 
-    SDL_PIXELFORMAT_RGBA8888, 
-    SDL_TEXTUREACCESS_TARGET, 
-    dims.x() + gs->get_max_advance(letter_size), 
-    dims.y()
-  );
-  float cursor_dev = log2(letter_size) * 0.63092975f;
-  this->cursor_dev = cursor_dev;
-  this->cursor_image = Visualizer<D2FIG>(
+  this->text = arena.talloc<char16_t>(max_len);
+  if (*error < 0) { *error = -1; return; }
+
+  this->text_area = Visualizer<FIG_CONSTANT>(
     glb,
-    gs->get_ascent(letter_size) - gs->get_descent(letter_size),
-    cursor_dev,
-    letter_color
+    dims.y(),
+    dims.x(),
+    error
+  );
+  if (*error < 0) { *error = -2; return; }
+
+  this->background_color = background_color;
+  this->cursor_dims = Dir2 (
+    log2(letter_size) * 0.63092975f,
+    gs->get_ascent (letter_size) - gs->get_descent (letter_size)
   );
 
-  SDL_Texture* actual_target = SDL_GetRenderTarget(glb->get_render());
-  SDL_SetRenderTarget(glb->get_render(), this->text_area);
-    this->cursor_image.draw(
-      glb, 
-      Dir2(this->cursor_dev , this->dims.y() * 0.5f)
+  glb->begin (error, &this->text_area.texture, &background_color);
+  if (*error < 0) { *error = -3; return; }
+  glb->begin_recording ();
+    glb->record_rectangle (
+      Dir2 (this->cursor_dims.x() * 0.5f, this->dims.y() * 0.5f).round(), 
+      this->cursor_dims * 0.5f, 
+      this->letter_color
     );
-  SDL_SetRenderTarget(glb->get_render(), actual_target);
+  glb->end_recording ();
+  glb->end (error);
+  if (*error < 0) { *error = -4; return; }
 }

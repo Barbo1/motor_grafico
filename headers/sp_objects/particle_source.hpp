@@ -28,7 +28,7 @@ class ParticleSource {
     float force_coef;
     float init_scale;
     std::pair<float, float> change_angle;
-    Visualizer<D2FIG> texture;
+    Visualizer<FIG_CONSTANT> texture;
 
     /* General information. */
     uint32_t ticks_to_live;
@@ -52,7 +52,7 @@ class ParticleSource {
       Global* glb,
       const AngDir2& position, 
       const std::pair<float, float>& change_angle, 
-      const Visualizer<D2FIG>& texture, 
+      const Visualizer<FIG_CONSTANT>& texture, 
       float radio, 
       float force_coef = 0.1f, 
       float velocity_coef = 1.f, 
@@ -98,7 +98,7 @@ class ParticleSource<PS_EXPLOSION, N, F, T> {
     std::array<std::pair<Particle, particle_data>, N> particles;
 
     /* Particle infromation. */
-    Visualizer<D2FIG> texture;
+    Visualizer<FIG_CONSTANT> texture;
     std::pair<float, float> change_angle;
     AngDir2 init_position;
     float velocity_coef;
@@ -116,7 +116,7 @@ class ParticleSource<PS_EXPLOSION, N, F, T> {
       Global* glb,
       const AngDir2& position, 
       const std::pair<float, float>& change_angle, 
-      const Visualizer<D2FIG>& texture, 
+      const Visualizer<FIG_CONSTANT>& texture, 
       float radio, 
       float velocity_coef = 1.f, 
       uint32_t ticks_to_live = 1200
@@ -170,7 +170,7 @@ ParticleSource<P, N, F, T>::ParticleSource(
   Global* glb, 
   const AngDir2& position, 
   const std::pair<float, float>& change_angle, 
-  const Visualizer<D2FIG>& texture, 
+  const Visualizer<FIG_CONSTANT>& texture, 
   float radio, 
   float force_coef, 
   float velocity_coef, 
@@ -359,7 +359,7 @@ ParticleSource<PS_EXPLOSION, N, F, T>::ParticleSource(
   Global* glb, 
   const AngDir2& position, 
   const std::pair<float, float>& change_angle, 
-  const Visualizer<D2FIG>& texture, 
+  const Visualizer<FIG_CONSTANT>& texture, 
   float radio, 
   float velocity_coef, 
   uint32_t ticks_to_live

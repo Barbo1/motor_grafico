@@ -1,30 +1,28 @@
 #include "../../headers/primitives/arena.hpp"
 #include <iostream>
+#include <cassert>
 
 int main () {
   Arena arena = Arena(20);
-  std::byte* a = arena.alloc(10);
-  std::cout << a << std::endl;
+  std::byte* a = arena.allocd(10);
+  std::byte* b = arena.allocd(21);
+  std::byte* c = arena.allocd(2);
+  std::byte* d = arena.allocd(8);
+  std::byte* e = arena.allocd(1);
 
-  std::byte* b = arena.alloc(21);
-  if (b != nullptr) {
-    std::cout << "error" << std::endl;
-    std::exit(-1);
-  }
+  assert(a != nullptr);
 
-  std::byte* c = arena.alloc(2);
-  std::cout << c << std::endl;
+  assert(b == nullptr);
 
-  std::byte* d = arena.alloc(8);
-  std::cout << d << std::endl;
+  assert(c != nullptr);
+  assert(a + 10 == c);
 
-  std::byte* e = arena.alloc(1);
-  if (e != nullptr) {
-    std::cout << "error" << std::endl;
-    std::exit(-1);
-  }
+  assert(d != nullptr);
+  assert(c + 2 == d);
 
-  std::cout << "bien!" << std::endl;
+  assert(e == nullptr);
+
+  std::cout << "all right :)" << std::endl;
 
   return 0;
 }

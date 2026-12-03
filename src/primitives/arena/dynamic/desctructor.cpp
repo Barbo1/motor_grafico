@@ -3,5 +3,5 @@
 
 DynamicalArena::~DynamicalArena() {
   for (auto ptr: this->ptr_blocks) 
-    free(ptr);
+    std::free(ptr);
 }

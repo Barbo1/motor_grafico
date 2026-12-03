@@ -441,9 +441,9 @@ SDL_Surface* raster_grade_2 (const std::vector<std::vector<ComponentElement>>& c
   uint32_t pos = 0;
 
   bound.fill_bounds();
+  pixel_color = (color.r << 24) | (color.g << 16) | (color.b << 8);
   switch (antialias) {
     case AAx1:
-      pixel_color = SDL_MapRGBA(surface->format, color.r, color.g, color.b, 0);
       for (uint32_t h = 0; h < height; h++) {
         for (uint32_t w = 0; w < width; w++) {
           uint64_t elem = bound(h, w);
@@ -455,7 +455,6 @@ SDL_Surface* raster_grade_2 (const std::vector<std::vector<ComponentElement>>& c
     case AAx4:
       break;
     case AAx8:
-      pixel_color = SDL_MapRGBA(surface->format, color.r, color.g, color.b, 0);
       for (uint32_t h = 0; h < height; h++) {
         for (uint32_t w = 0; w < width; w++) {
           uint64_t elem = bound.number_bits(h, w);
@@ -464,7 +463,6 @@ SDL_Surface* raster_grade_2 (const std::vector<std::vector<ComponentElement>>& c
       }
       break;
     case AAx16: 
-      pixel_color = SDL_MapRGBA(surface->format, color.r, color.g, color.b, 0);
       for (uint32_t h = 0, h_2 = 0; h < height; h++, h_2+=2) {
         for (uint32_t w = 0, w_2 = 0; w < width; w++, w_2+=2) {
           uint64_t elem = bound.number_bits_quad(h_2, w_2);

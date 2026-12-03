@@ -2,5 +2,5 @@
 #include <cstdint>
 
 uint32_t Global::get_height() {
-  return this->c_height;
+  return this->swap_chain_info.decided_extent.height;
 }

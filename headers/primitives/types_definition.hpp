@@ -2,6 +2,7 @@
 
 #include "./vectors.hpp"
 #include <vector>
+#include <cstdint>
 
 // enums
 
@@ -72,18 +73,29 @@ enum ViewGeneration {
 };
 
 enum LightType {
-  LT_DIRECTIONAL,
-  LT_CENTERD,
-  LT_FOCALIZED
+  LT_DIRECTIONAL = 0,
+  LT_CENTERD = 1,
+  LT_FOCALIZED = 2
 };
 
 
 // types
 
+struct LightColorTy {float r, g, b, p;};
 struct Light {
-  std::array<Dir2, 2> focal_line;
-  Dir2 position;
-  struct LightColorTy {float r, g, b;} color;
+  std::array<MemDir2, 2> focal_line;
+  LightColorTy color;
+  MemDir2 position;
+  float intensity;
+  float attenuation;
+  LightType type;
+};
+
+struct GroupLight {
+  std::array<MemDir2, 2> focal_line;
+  LightColorTy color;
+  MemDir2 position;
+  MemDir2 position_normalized;
   float intensity;
   float attenuation;
   LightType type;
@@ -112,4 +124,18 @@ struct FirstLevelElement {
   int32_t first_level_offset;
   int32_t first_second_level_offset;
   int32_t last_second_level_offset;
+};
+
+struct JsonTreeNode {
+  JsonTreeNode * son;
+  JsonTreeNode * sibling;
+  uint64_t single_value;
+  uint8_t type;
+};
+
+struct WordSetNode {
+  WordSetNode* sibling;
+  WordSetNode* son;
+  uint64_t finished;
+  char letter;
 };

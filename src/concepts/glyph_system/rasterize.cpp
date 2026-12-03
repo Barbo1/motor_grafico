@@ -184,12 +184,13 @@ static pointSet get_points_set (
 SDL_Surface* GlyphsSystem::raster (char16_t character, uint16_t s, SDL_Color color) const {
   auto founded = this->mapping.find (character);
   if (founded == this->mapping.end() || !this->is_meta)
-    return SDL_CreateRGBSurface (
-      0, 1, 1, 32, 0xFF000000, 0x00FF0000, 0x0000FF00, 0x000000FF
-    );
+    return nullptr;
+
+  uint32_t glyph_index = founded->second;
+  if (this->glyphs.size() <= glyph_index)
+    return nullptr;
 
   float sizef = static_cast<float>(s);
-  uint32_t glyph_index = founded->second;
   Dir2 min = (this->glyphs[glyph_index].bounding_box.first - Dir2 (0.1f, 0.1f)) * sizef;
   Dir2 max = (this->glyphs[glyph_index].bounding_box.second + Dir2 (0.1f, 0.1f)) * sizef;
   Dir2 dims_resposition = max - min;
@@ -209,9 +210,7 @@ SDL_Surface* GlyphsSystem::raster (char16_t character, uint16_t s, SDL_Color col
     );
 
     if (point_set.size() == 0) {
-      return SDL_CreateRGBSurface (
-        0, 1, 1, 32, 0xFF000000, 0x00FF0000, 0x0000FF00, 0x000000FF
-      );
+      return nullptr;
     }
 
     for (const auto& comps: point_set) {
@@ -298,7 +297,7 @@ SDL_Surface* GlyphsSystem::raster (char16_t character, uint16_t s, SDL_Color col
       min, 
       max, 
       color, 
-      AntiAliasingType::AAx16,
+      AntiAliasingType::AAx8,
       *this->arena
     );
 
@@ -315,12 +314,6 @@ SDL_Surface* GlyphsSystem::raster (char16_t character, uint16_t s, SDL_Color col
       }
       SDL_FreeSurface(aux);
     }
-  }
-
-  if (surface == nullptr) {
-    surface = SDL_CreateRGBSurface (
-      0, 1, 1, 32, 0xFF000000, 0x00FF0000, 0x0000FF00, 0x000000FF
-    );
   }
 
   return surface;

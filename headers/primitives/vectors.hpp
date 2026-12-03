@@ -15,7 +15,7 @@ class Dir3;
 template<class T>
 concept DirFin = std::is_same_v<std::remove_cvref_t<T>, AngDir2> || std::is_same_v<std::remove_cvref_t<T>, Dir2>;
 
-class MemDir2 {
+class alignas(8) MemDir2 {
   public:
     float x, y;
 
@@ -30,6 +30,11 @@ class MemDir2 {
 
     template<DirFin T>
     inline MemDir2& store(T&& dir);
+};
+
+class alignas(16) MemDir4 {
+  public:
+    float x, y, z, w;
 };
 
 class alignas(16) Dir2 {
@@ -269,6 +274,15 @@ class alignas(16) Dir2 {
       } else return Dir2 (opr);
     }
 
+    template<typename Self>
+    inline auto min0 (this Self&& self) {
+      __m128 opr = _mm_min_ps(self.v, _mm_set1_ps(0.f));
+      if constexpr (std::is_rvalue_reference_v<Self&&> && !std::is_const_v<Self&&>) {
+        self.v = opr;
+        return std::forward<Self>(self);
+      } else return Dir2 (opr);
+    }
+
     template<typename Self, typename R>
     requires std::is_same_v<std::remove_cvref_t<Self>, std::remove_cvref_t<R>>
     inline auto bound (this Self&& self, R&& dir) {
@@ -292,6 +306,19 @@ class alignas(16) Dir2 {
         self.v = opr1;
         return std::forward<Self>(self);
       } else return Dir2 (opr1);
+    }
+
+    template<typename Self, typename R>
+    requires std::is_same_v<std::remove_cvref_t<Self>, std::remove_cvref_t<R>>
+    inline auto dir_div (this Self&& self, R&& dir) {
+      __m128 opr = _mm_div_ps (self.v, dir.v);
+      if constexpr (std::is_rvalue_reference_v<Self&&> && !std::is_const_v<Self&&>) {
+        self.v = opr;
+        return std::forward<Self>(self);
+      } else if constexpr (std::is_rvalue_reference_v<R&&> && !std::is_const_v<R&&>) {
+        dir.v = opr;
+        return std::forward<R>(dir);
+      } else return Dir2 (opr);
     }
 
     template<typename Self, typename R>
@@ -366,6 +393,16 @@ class alignas(16) Dir2 {
         self.v = opr;
         return std::forward<Self>(self);
       } else return Dir2 (opr);
+    }
+
+    template<typename Self>
+    inline auto normalize_coordenates (this Self&& self, const Dir2& dims) {
+      __m128 dims2 = _mm_mul_ps(dims.v, _mm_set1_ps(0.5f));
+      __m128 opr = _mm_div_ps(_mm_sub_ps(self.v, dims2), dims2);
+      if constexpr (std::is_rvalue_reference_v<Self&&> && !std::is_const_v<Self&&>) {
+        self.v = opr;
+        return std::forward<Self>(self);
+      } else return Dir2::from_well (opr);
     }
 };
 
@@ -920,6 +957,8 @@ class alignas(16) Dir3 {
     */
 };
 
+
+
 template<DirFin R>
 MemDir2& MemDir2::store(R&& dir) {
   _mm_storel_pi((__m64*)&(this->x), dir.v);
@@ -962,6 +1001,7 @@ Dir3::Dir3 (const Dir2& dir) noexcept {
 Dir3::Dir3 (const AngDir2& dir) noexcept {
   this->v = _mm_movelh_ps(dir.v, _mm_setzero_ps());
 }
+
 
 
 /* The next if a function created to transform a compact memdir common 

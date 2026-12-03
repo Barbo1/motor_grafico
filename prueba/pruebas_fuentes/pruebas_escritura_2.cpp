@@ -1,4 +1,4 @@
-#include "../../headers/primitives/global.hpp"
+#include "../../headers/concepts/global.hpp"
 #include "../../headers/concepts/glyph_system.hpp"
 
 #include <SDL2/SDL.h>
@@ -8,17 +8,20 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
-#include <cstring>
+#include <iostream>
 
 int main () {
-  std::string name = "Ventana";
-  Global* glb = Global::create(name, SDL_Color {30, 30, 30, 0});
+  int error;
+  Global* glb = Global::create("Ventana", SDL_Color {30, 30, 30, 0}, 10, 3, &error);
+  if (error < 0) {
+    std::cout << "error al inicializar ventana." << std::endl;
+    std::exit(-1);
+  }
   Arena arena = Arena(1000*1000*4);
 
   bool cont = true;
   SDL_Event event;
 
-  int error;
   /*
     ArianaVioleta-dz2K
     Nostard-Medium
@@ -28,6 +31,7 @@ int main () {
   std::string path = "../fuentes_letras/Nostard-Medium.ttf";
   GlyphsSystem gs (glb, &arena, path, &error);
   if (error != 0) {
+    std::cout << "error al inicializar glyph system." << std::endl;
     std::exit (-1);
   }
 
@@ -40,19 +44,27 @@ int main () {
 
   uint32_t pos = 0;
   SDL_Color color_1 = SDL_Color {.r = 255, .g = 0, .b = 255, .a = 255};
-  gs.cache(u'a', 40, color_1);
-  gs.cache(u'b', 40, color_1);
-  gs.cache(u'o', 40, color_1);
+  gs.cache(u'a', 40, color_1, &error);
+  gs.cache(u'b', 40, color_1, &error);
+  gs.cache(u'o', 40, color_1, &error);
 
   float min = 20.f;
-  float max = 320.f;
+  float max = 520.f;
   uint64_t count = 0;
   float size = max;
   float inv;
   while (cont) {
-    SDL_Delay(1);
-    glb->begin_render();
-      gs.print (letras[pos], static_cast<uint64_t>(size), color_1, Dir2 {0.f, 0.f});
+    SDL_Delay(16);
+
+    glb->begin(&error);
+    if (error < 0) {
+      std::cout << "error en begin." << std::endl;
+      std::exit(-1);
+    }
+    glb->begin_recording();
+
+      gs.print (letras[pos], static_cast<uint64_t>(size), color_1, Dir2 {120.f, 120.f}, &error);
+
       //gs.print(u'ä', 320, Dir2 {0.f, 0.f});
       //Dir2 res;
       //res = Dir2(138.38, 76.5).round();
@@ -64,11 +76,22 @@ int main () {
       //res = Dir2(130.56, 75.14).round();
       //SDL_SetRenderDrawColor(glb->get_render(), 0, 255, 255, 255);
       //SDL_RenderDrawPoint (glb->get_render(), static_cast<uint64_t>(res.x), static_cast<uint64_t>(res.y));
+      
+      glb->record_present_image_ext(&error);
+      if (error < 0) {
+        std::cout << "error en presentacion de imagenes." << std::endl;
+        std::exit(-1);
+      }
 
-    glb->end_render();
+    glb->end_recording();
+    glb->end(&error);
+    if (error < 0) {
+      std::cout << "error en end." << std::endl;
+      std::exit(-1);
+    }
 
     /* Evaluacion de perifericos. */
-    if (SDL_PollEvent(&event)) {
+    while (SDL_PollEvent(&event)) {
       switch (event.type) {
         case SDL_QUIT:
           cont = false;

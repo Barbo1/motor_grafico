@@ -6,6 +6,7 @@
 
 #include <SDL2/SDL.h>
 #include <cstdint>
+#include <algorithm>
 #include <sys/types.h>
 
 struct NEdge {

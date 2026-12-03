@@ -4,11 +4,16 @@
 #include "./visualizer.hpp"
 
 #include <string>
+#include <string_view>
+#include <type_traits>
 #include <vector>
 #include <map>
 #include <array>
 #include <variant>
 #include <cstring>
+
+template<typename T>
+concept StrForGS = std::is_same_v<T, std::string_view> || std::is_same_v<T, std::u16string_view>;
 
 struct ttf_table_info {
   uint32_t tag;
@@ -38,12 +43,12 @@ struct ttf_glyph_data {
 
 class GlyphsSystem {
   private:
-    static constexpr std::array<uint32_t, 9> required_tags = {
+    static constexpr std::array<uint32_t, 10> required_tags = {
       0x636D6170, 0x676C7966, 0x68656164, 0x68686561, 0x686D7478, 
       0x6C6F6361, 0x6D617870, 0x6E616D65, 0x706F7374
     };
 
-    static constexpr std::array<uint32_t, 9> tags_order = {
+    static constexpr std::array<uint32_t, 10> tags_order = {
       0x68656164, // head
       0x6D617870, // maxp
       0x636D6170, // cmap
@@ -52,20 +57,14 @@ class GlyphsSystem {
       0x68686561, // hhea
       0x686D7478, // hmtx
       0x706F7374, // post
-      0x6E616D65  // name
-    };
-
-    struct TTFCachedGlyphInfo {
-      SDL_Texture* tex;
-      uint32_t w;
-      uint32_t h;
+      0x6E616D65  // name 
     };
 
     Global* glb;
     Arena* arena;
 
     // already cached glyphs.
-    std::map<uint32_t, TTFCachedGlyphInfo> cached_glyphs;
+    std::map<uint64_t, Visualizer<FIG_CONSTANT>> cached_glyphs;
     std::vector<float> advance_widths;
 
     // glyphs metadata.
@@ -91,23 +90,48 @@ class GlyphsSystem {
     GlyphsSystem (Global* glb, Arena* arena, std::string path, int* error);
     ~GlyphsSystem ();
 
-    /* functions meant to print a letters or strings in different ways. */
-    uint32_t print (char16_t, uint16_t, SDL_Color, Dir2);
-    uint32_t print (std::u16string_view, uint16_t, SDL_Color, Dir2);
-    uint32_t print (std::string_view, uint16_t, SDL_Color, Dir2);
+    /* functions meant to print a letters or strings in different ways. 
+     * It only makes recordings of ext images. 
+     */
+    uint32_t print (char16_t, uint16_t, SDL_Color, Dir2, int*);
+    uint32_t print (std::u16string_view, uint16_t, SDL_Color, Dir2, int*);
 
-    /* functions meant to print a letter or string in a new texture. */
-    Visualizer<D2FIG> image (char16_t, uint16_t, SDL_Color, Dir2); // not implemented.
-    Visualizer<D2FIG> image (std::u16string_view, uint16_t, SDL_Color, Dir2);
-    Visualizer<D2FIG> image (std::string_view, uint16_t, SDL_Color, Dir2);
+    /* functions meant to print a letter or string in a new texture. 
+     * It needs to be out of begin-end. 
+     * */
+    // not implemented.
+    Visualizer<FIG_CONSTANT> image (
+      char16_t, 
+      uint16_t, 
+      SDL_Color, 
+      Dir2, 
+      int*, 
+      SDL_Color* = nullptr
+    );
+    Visualizer<FIG_CONSTANT> image (
+      std::u16string_view, 
+      uint16_t, 
+      SDL_Color, 
+      Dir2, 
+      int*, 
+      SDL_Color* = nullptr
+    );
 
-    /* functions meant to print a letter or string in a given SDL_Texture. */
-    float fill (char16_t, uint16_t, SDL_Color, Dir2); // not implemented.
-    float fill (std::u16string_view, uint16_t, SDL_Color, SDL_Texture*);
-    float fill (std::string_view, uint16_t, SDL_Color, SDL_Texture*);
+    /* functions meant to print a letter or string in a given image. 
+     * It only makes recordings of ext images. 
+     * */
+    float fill (char16_t, uint16_t, SDL_Color, Dir2, int*); // not implemented.
+    float fill (
+      std::u16string_view, 
+      uint16_t, 
+      SDL_Color, 
+      Visualizer<FIG_CONSTANT>&, 
+      int*,
+      float = 0.f
+    );
     
     /* raster a particular letter. */
-    void cache (char16_t, uint16_t, SDL_Color);
+    void cache (char16_t, uint16_t, SDL_Color, int*);
 
     /* completely clears the cached glyphs(already rasterized characters) from 
      * memory. 
@@ -138,13 +162,10 @@ class GlyphsSystem {
      *  | . . . hours i have . . . |
      * */
     uint32_t get_right_window (std::u16string_view, int32_t, uint16_t, float, float*);
-    uint32_t get_right_window (std::string_view, int32_t, uint16_t, float, float*);
     uint32_t get_left_window (std::u16string_view, int32_t, uint16_t, float, float*);
-    uint32_t get_left_window (std::string_view, int32_t, uint16_t, float, float*);
 
     /* given a string, returns the length of that string if it was writen with
      * the current font.
      * */
     float get_length (std::u16string_view, uint32_t, float);
-    float get_length (std::string_view, uint32_t, float);
 };

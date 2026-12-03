@@ -1,47 +1,8 @@
-#pragma once
+#include "../../../../headers/primitives/file_processing.hpp"
 
 #include <cstdint>
 #include <array>
 #include <algorithm>
-
-struct huffnode {
-  int64_t elem;
-  huffnode* branch[2];
-};
-
-/* Huffman trees that follows the RFC-1951 specification. It use statical ONLY memory. 
- * */
-class HuffmanTree {
-  private: 
-    huffnode* root;
-
-    static const std::size_t BL_SIZE = 300;
-    static const std::size_t NEXT_SIZE = 300;
-    static std::array<uint64_t, 300> bl_count;
-    static std::array<uint64_t, 300> next_code;
-  
-  public:
-    HuffmanTree (const std::array<uint8_t, 317>& lenghts, uint32_t size, bool* error);
-    ~HuffmanTree ();
-
-    class iterator {
-      private:
-        uint8_t height;
-        uint64_t bits;
-        std::array<huffnode*, 64> pointed;
-        huffnode* root;
-
-      public:
-        iterator (const HuffmanTree& tree);
-        bool advance (bool bit);
-        void go_back ();
-        bool finished ();
-        uint8_t hieght();
-
-        uint64_t operator* ();
-        uint16_t operator& ();
-    };
-};
 
 std::array<uint64_t, HuffmanTree::BL_SIZE> HuffmanTree::bl_count {};
 std::array<uint64_t, HuffmanTree::NEXT_SIZE> HuffmanTree::next_code {};
@@ -81,7 +42,7 @@ HuffmanTree::HuffmanTree (const std::array<uint8_t, 317>& lengths, uint32_t size
   }
 }
 
-static void delete_nodes (huffnode* node) {
+void HuffmanTree::delete_nodes (huffnode* node) {
   if (node != nullptr) {
     delete_nodes(node->branch[0]);
     delete_nodes(node->branch[1]);

@@ -1,4 +1,5 @@
 #include "../../../../headers/concepts/image_modifier.hpp"
+#include "../../../../headers/primitives/file_processing.hpp"
 
 ImageModifier ImageModifier::chargePNG (const std::string& path) {
   ImageModifier tex;

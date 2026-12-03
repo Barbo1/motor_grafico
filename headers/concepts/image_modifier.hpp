@@ -31,7 +31,7 @@ class ImageModifier {
     uint32_t height ();
     uint32_t width ();
 
-    Visualizer<D2FIG> cast (Global*);
+    Visualizer<FIG_CONSTANT> cast (Global*, int* error);
     SDL_Color operator() (uint32_t, uint32_t);
     ImageModifier subimage(Dir2 pos, Dir2 dim);
 
@@ -63,6 +63,4 @@ class ImageModifier {
     static ImageModifier polygon (Arena&, const Dir2* points, std::size_t size, SDL_Color color);
 
     static ImageModifier chargePNG (const std::string& path);
-
-    friend Visualizer<D3FIG>;
 };

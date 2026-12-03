@@ -52,43 +52,24 @@ void GuiComponent::print () {
       break;
       case GUITypeTextBox: {
         TextBox* textbox = static_cast<TextBox*>(this->elems[i].ptr);
-        Dir2 aux = this->position + textbox->position;
-        textbox->background(aux);
+        Dir2 print_position = this->position + textbox->position;
 
-        int xdevi = (textbox->config & TextBox::TextBoxConfig::TBCWinAgRight) && (textbox->xdev > 0.f) ? 
-          static_cast<int>(textbox->xdev) + 2*textbox->cursor_dev: 
-          0;
-        Dir2 Q = textbox->dims.nmadd(0.5f, aux);
-        SDL_Rect src = SDL_Rect {
-          .x = xdevi,
-          .y = 0, 
-          .w = static_cast<int>(textbox->dims.x()),
-          .h = static_cast<int>(textbox->dims.y()) 
-        };
-        SDL_Rect dst = SDL_Rect {
-          .x = static_cast<int>(Q.x()),
-          .y = static_cast<int>(Q.y()), 
-          .w = static_cast<int>(textbox->dims.x()),
-          .h = static_cast<int>(textbox->dims.y()) 
-        };
-        SDL_SetTextureBlendMode (textbox->text_area, SDL_BLENDMODE_BLEND);
-        SDL_RenderCopy (glb->get_render(), textbox->text_area, &src, &dst);
+        textbox->background(print_position);
+        glb->record_image (
+          textbox->text_area.texture, 
+          print_position
+        );
       }
       break;
       case GUITypeLabel: {
         Label* label = static_cast<Label*>(this->elems[i].ptr);
-        Dir2 aux = this->position + label->position;
-        label->background(aux);
+        Dir2 print_position = this->position + label->position;
 
-        Dir2 Q = label->dims.nmadd(0.5f, aux);
-        SDL_Rect dst = SDL_Rect {
-          .x = static_cast<int>(Q.x()),
-          .y = static_cast<int>(Q.y()), 
-          .w = static_cast<int>(label->dims.x()),
-          .h = static_cast<int>(label->dims.y()) 
-        };
-        SDL_SetTextureBlendMode (label->text_area, SDL_BLENDMODE_BLEND);
-        SDL_RenderCopy (glb->get_render(), label->text_area, nullptr, &dst);
+        label->background(print_position);
+        glb->record_image (
+          label->text_area.texture, 
+          print_position
+        );
       }
       break;
       default: std::unreachable();

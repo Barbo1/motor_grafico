@@ -23,7 +23,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
   uint32_t value = file.read32();
   if (value != 0x00010000 && value != 0x74727565) {
     std::cout << "Font Error: scaler mismatch" << std::endl;
-    *error = -3;
+    *error = -1;
     return;
   }
 
@@ -46,7 +46,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
   std::array<uint32_t, 9>::const_iterator requiredit = required_tags.begin();
 
   /* Evaluate if all needed are present. */
-  while (readedit != tables_info.end() && requiredit != required_tags.end()) {
+  while (readedit != tables_info.end() || requiredit != required_tags.end()) {
     if (*requiredit == (*readedit).tag) {
       requiredit++;
     }
@@ -57,7 +57,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
     std::cout << "Font Error: required tag " << *requiredit
       << " not found or the tags are not in the proper order." 
       << std::endl;
-    *error = -3;
+    *error = -2;
     return;
   }
 
@@ -70,7 +70,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
   }
 
   this->mapping = std::map<char16_t, uint16_t> ();
-  this->cached_glyphs = std::map<uint32_t, TTFCachedGlyphInfo> ();
+  this->cached_glyphs = std::map<uint64_t, Visualizer<FIG_CONSTANT>> ();
   this->glyphs = std::vector<ttf_glyph_data> ();
   this->glb = glb;
 
@@ -88,14 +88,14 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
   file.read32 (); // checksum.
   if (file.read32 () != 0x5F0F3CF5) {
     std::cout << "Font Error: magic number not correct." << std::endl;
-    *error = -3;
+    *error = -4;
     return;
   }
 
   uint16_t head_flags = file.read16 ();
   if (head_flags & 0x0040) {
     std::cout << "Font Error: bit must be 0, but 1 found." << std::endl;
-    *error = -3;
+    *error = -5;
     return;
   }
 
@@ -114,7 +114,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
 
   if (std::bit_cast<int16_t> (file.read16 ()) != 0) {
     std::cout << "Font Error: glyphDataFromat is not 0." << std::endl;
-    *error = -3;
+    *error = -6;
     return;
   }
 
@@ -130,7 +130,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
   file.set_file_position (tables_info[1].offset);
   if (file.read32 () != 0x00010000) {
     std::cout << "Font Error: maxp version not correct." << std::endl;
-    *error = -3;
+    *error = -7;
     return;
   }
   uint16_t number_glyphs = file.read16 ();
@@ -150,7 +150,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
   file.set_file_position (tables_info[2].offset);
   if (file.read16 () != 0) {
     std::cout << "Font Error: version not matching required." << std::endl;
-    *error = -3;
+    *error = -8;
     return;
   }
 
@@ -168,7 +168,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
     file.set_file_position (tables_info[2].offset + offset);
     if (file.read16() != 4) {
       std::cout << "Font Error: not founded a subtable of format 4." << std::endl;
-      *error = -4;
+      *error = -9;
       return;
     }
 
@@ -196,7 +196,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
 
     if (start_code[seg_count - 1] != end_code[seg_count - 1] || start_code[seg_count - 1] != 0xFFFF) {
       std::cout << "Font Error: there is no consistency in subtable inforamtion." << std::endl;
-      *error = -5;
+      *error = -10;
       return;
     }
 
@@ -213,7 +213,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
           uint16_t pos = (id_range_offset [i] >> 1) + dev + i - seg_count;
           if (glyph_index_array.size() <= pos) {
             std::cout << "Font Error: glyphIndexAddress position overpass the allowed." << std::endl;
-            *error = -5;
+            *error = -11;
             return;
           }
 
@@ -225,7 +225,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
     }
   } else {
     std::cout << "Font Error: not founded a subtable of format 4." << std::endl;
-    *error = -4;
+    *error = -12;
     return;
   }
 
@@ -250,19 +250,10 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
   /*****************/
   /*  readin glyf  */
   /*****************/
- 
 
   this->is_meta = true;
   this->mapping.insert ({0, 0});
-  this->cached_glyphs.insert ({0, TTFCachedGlyphInfo {
-    SDL_CreateTexture (
-      glb->get_render(), 
-      SDL_PIXELFORMAT_RGBA8888, 
-      SDL_TEXTUREACCESS_STATIC, 
-      1, 
-      1
-    ), 0, 0
-  }});
+  this->cached_glyphs.insert ({0, Visualizer<FIG_CONSTANT>()});
   this->glyphs.resize (number_glyphs + 1);
   this->glyphs[0] = ttf_glyph_data {
     .raster_information = ttf_glyph_simple_data { 
@@ -429,7 +420,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
   file.set_file_position (tables_info[5].offset);
   if (file.read32 () != 0x00010000) {
     std::cout << "Font Error: hhea version not correct." << std::endl;
-    *error = -3;
+    *error = -13;
     return;
   }
   this->ascent = u16tof(file.read16()) * inv_units_per_em_f;
@@ -442,7 +433,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
   file.read64 ();
   if (file.read64 () != 0 || file.read16 () != 0) {
     std::cout << "Font Error: value founded must be 0." << std::endl;
-    *error = -3;
+    *error = -14;
     return;
   }
 
@@ -465,4 +456,6 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
 
   for (; i < this->glyphs.size(); i++)
     this->glyphs[i].left_bearing = static_cast<float>(std::bit_cast<int16_t>(file.read16 ())) * inv_units_per_em_f;
+  
+  *error = 0;
 }

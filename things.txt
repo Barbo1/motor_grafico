@@ -12,6 +12,27 @@ para el calculo de la union de las luces:
   c = ((r1, g1, b1, 0) + (r2-r1, g2-g1, b2-b1, 0) * na2/(na1 + na2)) + (0, 0, 0, min (a1, a2))
 
 
-problemas de iluminacion en juego:
-  - player pos = (54.64, 375.398) y player direction = (0.988797, -0.149269)
+
+  c = ((r1, g1, b1, 0) * (255-a1)/(510-a1-a2) + (r2, g2, b2, 0) * (255-a2)/(510-a1-a2)) + (0, 0, 0, min (a1, a2))
+
+
+
+~/Desktop/vulkansdk-linux-x86_64-1.4.357.1/1.4.357.1/x86_64/bin/glslc ./uncompiled/shader_light.geom -o ./compiled/geom_light.spv 
+
+para json:
+  -puede tener objetos, arreglos, numeros, strings, booleano(false, true), nulo
+    + los codifico asi con 3 bits: 
+      -> nulo -> 0,
+      -> booleano -> 1,
+      -> numero -> 2
+      -> nada --------
+      -> string -> 4
+      -> arreglo -> 5
+      -> objeto -> 6
+      -> nada --------
+    pueden haber: 
+      + '[', ']', '{', '}', ',', ':', '"'
+      + separaciones: x20, x09, x0A, x0D,
+    para los numberos:
+      + '.', 'e'/'E', '0'-'9', '-', '+'
 

@@ -2,8 +2,11 @@
 #include "../../../../headers/primitives/math.hpp"
 #include <cstdint>
 #include <utility>
+#include <iostream>
 
-void GuiComponent::test () {
+void GuiComponent::test (int* error) {
+  *error = 0;
+
   // obtain click position and test if click is pressed.
   int x, y;
   Dir2 click_position;
@@ -140,7 +143,7 @@ void GuiComponent::test () {
             uint32_t prev_text_len = textbox->text_len;
             switch (this->admited_keys[i]) {
               case SDL_SCANCODE_RETURN:
-                textbox->config = (textbox->config & ~TextBox::TextBoxConfig::TBCEnter) | (is_pressed);
+                textbox->config = (textbox->config & ~TextBox::TextBoxConfig::TBCEnter) | is_pressed;
               case SDL_SCANCODE_RIGHT:
                 if (is_pressed && textbox->curr_pos < textbox->text_len)
                   textbox->curr_pos++;
@@ -176,13 +179,11 @@ void GuiComponent::test () {
                 }
             }
 
-            float xdev;
             if (is_pressed) {
               if (textbox->text_len != 0) {
                 if (textbox->text_len < prev_text_len && textbox->window_end - 1 == prev_text_len) {
-                  textbox->config = 
-                    (textbox->config & ~TextBox::TextBoxConfig::TBCWinAgRight) | 
-                    TextBox::TextBoxConfig::TBCWinAgRight;
+                  float xdev;
+                  textbox->config |= TextBox::TextBoxConfig::TBCWinAgRight;
                   textbox->window_end = prev_text_len;
                   textbox->window_start = textbox->gs->get_left_window(
                     textbox->get_text(), 
@@ -191,9 +192,10 @@ void GuiComponent::test () {
                     textbox->dims.x(),
                     &xdev
                   );
-                  textbox->xdev = xdev - textbox->dims.x();
+                  textbox->xdev = std::min(textbox->dims.x() - xdev, 0.f);
                 } else if (textbox->config & TextBox::TextBoxConfig::TBCWinAgRight) {
                   if (textbox->window_end <= textbox->curr_pos) {
+                    float xdev;
                     textbox->window_end = textbox->curr_pos + 1;
                     textbox->window_start = textbox->gs->get_left_window(
                       textbox->get_text(), 
@@ -202,8 +204,9 @@ void GuiComponent::test () {
                       textbox->dims.x(),
                       &xdev
                     );
-                    textbox->xdev = xdev - textbox->dims.x();
+                    textbox->xdev = std::min(textbox->dims.x() - xdev, 0.f);
                   } else if (textbox->curr_pos <= textbox->window_start) {
+                    float xdev;
                     textbox->config &= ~TextBox::TextBoxConfig::TBCWinAgRight;
                     textbox->window_start = textbox->curr_pos;
                     textbox->window_end = textbox->gs->get_right_window(
@@ -213,10 +216,10 @@ void GuiComponent::test () {
                       textbox->dims.x(),
                       &xdev
                     );
-                    textbox->xdev = xdev - textbox->dims.x();
                   }
                 } else {
                   if (textbox->window_end <= textbox->curr_pos) {
+                    float xdev;
                     textbox->config |= TextBox::TextBoxConfig::TBCWinAgRight;
                     textbox->window_end = textbox->curr_pos + 1;
                     textbox->window_start = textbox->gs->get_left_window(
@@ -226,8 +229,9 @@ void GuiComponent::test () {
                       textbox->dims.x(),
                       &xdev
                     );
-                    textbox->xdev = xdev - textbox->dims.x();
+                    textbox->xdev = std::min(textbox->dims.x() - xdev, 0.f);
                   } else if (textbox->curr_pos <= textbox->window_start) {
+                    float xdev;
                     textbox->window_start = textbox->curr_pos;
                     textbox->window_end = textbox->gs->get_right_window(
                       textbox->get_text(), 
@@ -236,7 +240,6 @@ void GuiComponent::test () {
                       textbox->dims.x(),
                       &xdev
                     );
-                    textbox->xdev = xdev - textbox->dims.x();
                   }
                 }
               } else if (textbox->text_len == 0) {
@@ -244,29 +247,48 @@ void GuiComponent::test () {
                 textbox->window_end = 1;
               }
 
-              // filling the text_area with the new image which will be showed.
-              std::string_view str = textbox->get_text().substr(
+              std::u16string_view str = textbox->get_text().substr(
                 textbox->window_start, 
                 textbox->window_end - textbox->window_start
               );
-              textbox->gs->fill (
+
+              float cursor_pos = textbox->gs->get_length (
                 str, 
-                textbox->letter_size, 
-                textbox->letter_color, 
-                textbox->text_area
+                textbox->curr_pos - textbox->window_start, 
+                textbox->letter_size
               );
-              SDL_Texture* actual_target = SDL_GetRenderTarget(this->glb->get_render());
-              SDL_SetRenderTarget(this->glb->get_render(), textbox->text_area);
-                uint32_t cursor_pos = textbox->gs->get_length (
+
+              float xdev = (textbox->config & TextBox::TextBoxConfig::TBCWinAgRight) && (textbox->xdev != 0.f) ? 
+                textbox->xdev - 2*textbox->cursor_dims.x() : 0; 
+
+              glb->begin (error, &textbox->text_area.texture, &textbox->background_color);
+              if (*error < 0) { *error = -1; return; }
+              glb->begin_recording ();
+
+                float pos_last_char = textbox->gs->fill (
                   str, 
-                  textbox->curr_pos - textbox->window_start, 
-                  textbox->letter_size
+                  textbox->letter_size, 
+                  textbox->letter_color, 
+                  textbox->text_area,
+                  error,
+                  xdev
                 );
-                textbox->cursor_image.draw(
-                  this->glb, 
-                  Dir2(cursor_pos + textbox->cursor_dev , textbox->dims.y() * 0.5f)
+                if (*error < 0) { *error = -2; return; }
+
+                if (xdev < pos_last_char) {
+                  glb->record_present_image_ext (error);
+                  if (*error < 0) { *error = -3; return; }
+                }
+
+                glb->record_rectangle (
+                  Dir2 (cursor_pos + xdev, textbox->dims.y() * 0.5f).round(), 
+                  textbox->cursor_dims * 0.5f, 
+                  textbox->letter_color
                 );
-              SDL_SetRenderTarget(this->glb->get_render(), actual_target);
+
+              glb->end_recording ();
+              glb->end (error);
+              if (*error < 0) { *error = -4; return; }
             }
           }
         } else if (test) {
@@ -280,14 +302,28 @@ void GuiComponent::test () {
       case GuiElementType::GUITypeLabel: {
         Label* label = static_cast<Label*>(this->elems[i].ptr);
         if (label->config & Label::LabelConfig::LCchanged) {
-          label->gs->fill (
-            label->get_text(), 
-            label->letter_size, 
-            label->letter_color, 
-            label->text_area
-          );
+          glb->begin (error, &label->text_area.texture, &label->background_color);
+          if (*error < 0) { *error = -5; return; }
+          glb->begin_recording ();
+
+            label->gs->fill (
+              label->get_text(), 
+              label->letter_size, 
+              label->letter_color, 
+              label->text_area,
+              error
+            );
+            if (*error < 0) { *error = -6; return; }
+
+            glb->record_present_image_ext (error);
+            if (*error < 0) { *error = -7; return; }
+
+          glb->end_recording ();
+          glb->end (error);
+          if (*error < 0) { *error = -8; return; }
+
+          label->config &= ~Label::LabelConfig::LCchanged;
         }
-        label->config &= ~Label::LabelConfig::LCchanged;
       }
       break;
 

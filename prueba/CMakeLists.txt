@@ -6,4 +6,5 @@ target_link_libraries (fin PRIVATE
   objsrc_pr_objects
   objsrc_sp_objects
   SDL2::SDL2
+  Vulkan::Vulkan
 )

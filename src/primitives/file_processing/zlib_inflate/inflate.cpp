@@ -1,7 +1,4 @@
-#pragma once
-
-#include "./huffman_tree.cpp"
-#include "./access_bit.cpp"
+#include "../../../../headers/primitives/file_processing.hpp"
 
 #include <iostream>
 #include <cstdint>
@@ -32,7 +29,7 @@ static std::array<uint16_t, 30> distance_code_extras = {
 /* Function that takes the length code, and use it to read and return the 
  * total lenght obtained. 
  * */
-uint16_t use_extra_len (const uint8_t* iter, uint16_t lit_val, uint64_t& i) {
+static uint16_t use_extra_len (const uint8_t* iter, uint16_t lit_val, uint64_t& i) {
   lit_val -= 257;
 
   if (lit_val > 28)
@@ -51,7 +48,7 @@ uint16_t use_extra_len (const uint8_t* iter, uint16_t lit_val, uint64_t& i) {
 /* Function that takes the distance code, and use it to read and return the 
  * total distance obtained. 
  * */
-uint16_t use_extra_dist (const uint8_t* iter, uint16_t distc, uint64_t& i) {
+static uint16_t use_extra_dist (const uint8_t* iter, uint16_t distc, uint64_t& i) {
   if (distc > 29)
     std::cout << "Problem reading distc" << std::endl;
 

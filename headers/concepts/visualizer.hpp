@@ -5,18 +5,14 @@
 #include <SDL2/SDL_stdinc.h>
 #include <SDL2/SDL_surface.h>
 #include <cstdint>
-#include <memory>
-#include <vector>
-#include <variant>
 #include <string>
 
 #include "./global.hpp"
-#include "../primitives/arena.hpp"
 #include "../primitives/vectors.hpp"
 
 enum VisualType {
-  D2FIG,
-  D3FIG,
+  FIG_CONSTANT,
+  FIG_SEQUENCE,
 };
 
 class ImageModifier;
@@ -25,48 +21,34 @@ class GlyphsSystem;
 /* This kind of Visualizer represents a bidimentional texture. */
 template <VisualType T>
 class Visualizer {
-  private: 
-    std::shared_ptr<SDL_Texture> texture;
-    int height;
-    int width;
-
-    Visualizer(Global* glb, int height, int width, Uint32* pixels) noexcept;
-
   public:
-    Visualizer () noexcept;
-    Visualizer (Global* glb, int height, int width, SDL_Color color) noexcept;
-    Visualizer (const Visualizer & texture) noexcept;
-    Visualizer (Visualizer && texture) noexcept;
-    Visualizer & operator= (const Visualizer & texture) noexcept;
-    Visualizer & operator= (Visualizer && texture) noexcept;
+    ImageGPU texture;
+    float alpha;
+    int32_t index;
 
-    void set_alpha (Uint8 a);
-    void draw (Global* glb, const AngDir2 & position, float scale = 1.0f) const;
+    // not use directly.
+    Visualizer (Global* glb, int height, int width, Uint32* pixels, int* error) noexcept;
+    Visualizer (Global* glb, const std::string& path, int* error) noexcept;
+    Visualizer (Global* glb, int height, int width, int* error) noexcept;
+
+    Visualizer () noexcept;
+    Visualizer (const Visualizer& texture) noexcept;
+    Visualizer & operator= (const Visualizer& texture) noexcept;
+
+    Visualizer<T> copy (Global* glb, int* error) const;
+
+    void set_alpha (float a);
+    void draw (Global* glb, const AngDir2 & position, float scale = 1.0f);
+    void draw_plain (Global* glb, const AngDir2 & position);
 
     friend ImageModifier;
     friend GlyphsSystem;
-    friend Visualizer<D2FIG> chargePNG (Global* glb, const std::string& path);
 };
 
-template class Visualizer<D2FIG>;
-
-Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & height);
-
-Visualizer<D2FIG> chargePNG (Global* glb, const std::string& path);
-
-/* Functions meant to print plain bidimentional figures. */
-void print_polygon_c (Global* glb, Arena& arena, std::vector<Dir2> points, SDL_Color color);
-void print_triangle_c (Global* glb, Dir2 point1, Dir2 point2, Dir2 point3, SDL_Color color);
-
-/* Function meant to print a bidimentional triangles with a uv mapping. */
-void print_triangle_t (
-  Global* glb, 
-  Dir2 point1, Dir2 point2, Dir2 point3, 
-  Dir2 uv1, Dir2 uv2, Dir2 uv3, 
-  SDL_Surface* texture
-);
+template class Visualizer<FIG_CONSTANT>;
 
 /* This kind of Visualizer represents a tridimentional figures, posibly with uv mapping. */
+/*
 template <>
 class Visualizer<D3FIG> {
   private: 
@@ -83,18 +65,18 @@ class Visualizer<D3FIG> {
       std::vector<Face> indeces;
     };
 
-    std::variant<SDL_Surface*, SDL_Color> texture;
+    ImageGPU texture;
     std::shared_ptr<Info> info;
 
   public:
     Visualizer () noexcept;
     Visualizer (std::vector<std::vector<Dir3>> points, std::vector<Dir3> normals) noexcept;
-    Visualizer (std::string path, std::string img = "", bool uv_hiding = false) noexcept;
-    Visualizer (const Visualizer &) noexcept;
+    Visualizer (Global* glb, std::string path, int* error, std::string img = "", bool uv_hiding = false) noexcept;
     Visualizer (Visualizer &&) noexcept;
-    Visualizer & operator= (const Visualizer &) noexcept;
     Visualizer & operator= (Visualizer &&) noexcept;
-    ~Visualizer ();
+    ~Visualizer () = default;
+
+    Visualizer<D3FIG> copy();
 
     void set_color (const SDL_Color& color);
     void set_texture (const ImageModifier& img);
@@ -104,7 +86,8 @@ class Visualizer<D3FIG> {
 
     void draw (Global*, const Dir3&) const;
     
-    /* special constructors */
-    static Visualizer prism (Global* glb, float base, float height, float depth);
-    static Visualizer pyramid (Global* glb, float height, float base_rad, int base_vert);
+    // special constructors
+    static Visualizer prism (float base, float height, float depth);
+    static Visualizer pyramid (float height, float base_rad, int base_vert);
 };
+*/

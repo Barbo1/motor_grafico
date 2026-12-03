@@ -2,5 +2,5 @@
 #include <cstdint>
 
 uint32_t Global::get_width () {
-  return this->c_width;
+  return this->swap_chain_info.decided_extent.width;
 }

@@ -651,7 +651,7 @@ inline std::array<Dir2, 2> find_light_physical_bounding(const Light& light, Dir2
   __m128 aten = _mm_set1_ps(light.attenuation);
   __m128 light_pos = Dir2(light.position).v;
   __m128 light_dims = _mm_sqrt_ps(_mm_mul_ps(
-    _mm_fmadd_ps(_mm_set1_ps(light.intensity), half, _mm_set1_ps(-1.f)),
+    _mm_fmadd_ps(_mm_set1_ps(light.intensity * 255.f), half, _mm_set1_ps(-1.f)),
     _mm_rcp_ps(_mm_mul_ps(aten, aten))
   ));
 
@@ -681,9 +681,9 @@ inline std::array<Dir2, 2> find_light_physical_bounding(const Light& light, Dir2
 inline __m128 find_light_screen_bounding(const Light& light) {
   __m128 half = _mm_set1_ps(0.5f);
   __m128 aten = _mm_set1_ps(light.attenuation);
-  __m128 light_pos = light.position.v;
+  __m128 light_pos = Dir2(light.position).v;
   __m128 light_dims = _mm_sqrt_ps(_mm_mul_ps(
-    _mm_fmadd_ps(_mm_set1_ps(light.intensity), half, _mm_set1_ps(-1.f)),
+    _mm_fmadd_ps(_mm_set1_ps(light.intensity * 255.f), half, _mm_set1_ps(-1.f)),
     _mm_rcp_ps(_mm_mul_ps(aten, aten))
   ));
 
@@ -706,7 +706,7 @@ inline __m128 find_focal_screen_bounding(const Light& light, Dir2 focal_1, Dir2 
   __m128 aten = _mm_set1_ps(light.attenuation);
   __m128 center = Dir2(light.position).v;
   __m128 light_dims = _mm_sqrt_ps(_mm_mul_ps(
-    _mm_fmadd_ps(_mm_set1_ps(light.intensity), half, _mm_set1_ps(-1.f)),
+    _mm_fmadd_ps(_mm_set1_ps(light.intensity * 255.f), half, _mm_set1_ps(-1.f)),
     _mm_rcp_ps(_mm_mul_ps(aten, aten))
   ));
   __m128 zeros = _mm_setzero_ps();

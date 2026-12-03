@@ -99,22 +99,22 @@ class CheckBox {
 class TextBox {
   private:
     std::function<void(Dir2)> background;
-    Visualizer<D2FIG> cursor_image;
     GlyphsSystem* gs;
-    SDL_Texture* text_area;
-    char* text;
+    char16_t* text;
+    Visualizer<FIG_CONSTANT> cursor_image;
+    Visualizer<FIG_CONSTANT> text_area;
     Dir2 position, dims;
-    SDL_Color letter_color;
+    SDL_Color letter_color, background_color;
+    float xdev;
     uint32_t 
-      letter_size, 
-      text_len, 
-      max_len, 
-      curr_pos, 
-      cursor_dev, 
+      letter_size,
+      text_len,
+      max_len,
+      curr_pos,
       config,
       window_start,
       window_end;
-    float xdev;
+    Dir2 cursor_dims;
 
     enum TextBoxConfig {
       TBCEnter = 0b1,
@@ -143,6 +143,7 @@ class TextBox {
       Dir2 dims,
       uint32_t max_len,
       SDL_Color letter_color,
+      SDL_Color background_color,
       uint32_t letter_size,
       int *error
     ) noexcept;
@@ -155,7 +156,7 @@ class TextBox {
     void set_dimentions (const Dir2&);
     Dir2 get_dimentions () const;
     
-    std::string_view get_text() const;
+    std::u16string_view get_text() const;
 
     bool set_cursor(uint32_t pos);
     uint32_t get_cursor() const;
@@ -169,10 +170,10 @@ class Label {
   private:
     std::function<void(Dir2)> background;
     GlyphsSystem* gs;
-    SDL_Texture* text_area;
-    char* text;
+    char16_t* text;
+    Visualizer<FIG_CONSTANT> text_area;
     Dir2 position, dims;
-    SDL_Color letter_color;
+    SDL_Color letter_color, background_color;
     uint32_t 
       letter_size, 
       max_len,
@@ -192,20 +193,21 @@ class Label {
       Dir2 dims,
       uint32_t max_len,
       SDL_Color letter_color,
+      SDL_Color background_color,
       uint32_t letter_size,
       int *error
     ) noexcept;
 
-    void set_background_fn (std::function<void(Dir2)> fn);
+    void set_background_fn(std::function<void(Dir2)> fn);
 
     Dir2 get_position() const;
     void set_position(const Dir2&);
 
-    void set_dimentions (const Dir2&);
-    Dir2 get_dimentions () const;
+    void set_dimentions(const Dir2&);
+    Dir2 get_dimentions() const;
     
-    std::string_view get_text() const;
-    void set_text(std::string_view);
+    std::u16string_view get_text() const;
+    void set_text(std::u16string_view);
 
     friend class GuiComponent;
 };
@@ -280,13 +282,13 @@ class GuiComponent {
     void add (TextBox* txtb);
     void add (Label* label);
 
-    void test ();
+    void test (int* error);
     void print ();
 
     // methods for elements.
-    GuiElementType get_type(uint32_t pos) const;
-    GuiElementState get_state(uint32_t pos) const;
-    void set_position(const Dir2& pos);
+    GuiElementType get_type (uint32_t pos) const;
+    GuiElementState get_state (uint32_t pos) const;
+    void set_position (const Dir2& pos);
     bool any_selected () const;
-    Dir2 get_position() const;
+    Dir2 get_position () const;
 };

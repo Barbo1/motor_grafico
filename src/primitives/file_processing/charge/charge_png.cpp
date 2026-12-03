@@ -1,12 +1,22 @@
-#include "../../../../headers/concepts/visualizer.hpp"
 #include "../../../../headers/primitives/file_processing.hpp"
-#include "../zlib_inflate/inflate.cpp"
 
-#include <SDL2/SDL_stdinc.h>
+#include <SDL2/SDL_pixels.h>
 #include <emmintrin.h>
 #include <immintrin.h>
 #include <cstdint>
+#include <cmath>
 #include <iostream>
+
+uint64_t access_bit_png (const uint8_t* vec, uint64_t& pos, uint64_t N) {
+  uint64_t arr_pos = pos >> 3;
+  uint64_t mod_pos = 24 - (pos & 7);
+  uint64_t arr_res = mod_pos - N;
+  pos += N;
+
+  uint64_t ret = vec[arr_pos] << 16 | vec[arr_pos + 1] << 8 | vec[arr_pos + 2];
+  uint64_t mask = (1 << mod_pos) - (1 << arr_res);
+  return (ret & mask) >> arr_res;
+}
 
 static int starting_col[7] = { 0, 4, 0, 2, 0, 1, 0 };
 static int starting_row[7] = { 0, 0, 4, 0, 2, 0, 1 };
@@ -29,7 +39,7 @@ static uint8_t paeth_predictor (int16_t left, int16_t above, int16_t diagonal) {
     return static_cast<uint8_t>(diagonal);
 }
 
-Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & height) {
+uint32_t* charging_PNG_to_memory (const std::string& path, int & width, int & height) {
   int error;
   SequentialFileReader fil = SequentialFileReader(path, &error);
   if (error != 0) {
@@ -144,7 +154,7 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
   uint32_t plet_chnk_count = 0;
 
   /* background color. */
-  Uint8 color;
+  uint8_t color;
   bool has_trns = false;
   SDL_Color bkgc = {
     .r = 0,
@@ -218,9 +228,9 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
             break;
           case 2:
             bkgc = { 
-              .r = (Uint8)fil.read16(), 
-              .g = (Uint8)fil.read16(),
-              .b = (Uint8)fil.read16(),
+              .r = (uint8_t)fil.read16(), 
+              .g = (uint8_t)fil.read16(),
+              .b = (uint8_t)fil.read16(),
               .a = 255
             };
             break;
@@ -264,14 +274,15 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
   output.reserve(idat_data.size());
   if (!inflate(idat_data, output))
     return nullptr;
+  idat_data.clear();
+  idat_new.clear();
 
   /* Interlace changing. */
   uint64_t many, scanline, bpp, pixels_pos, aux, pos;
   double sample_scale = 255.f / ((1 << sampledepth) - 1);
 
   /* Pixels allocation. */
-  Uint32* pixels = new Uint32[height * width];
-  SDL_PixelFormat* format = SDL_AllocFormat(SDL_PIXELFORMAT_RGBA8888);
+  uint32_t* pixels = new uint32_t[height * width];
 
   /* Changes to output position. */
   auto get_new_pixel = [&] (const std::vector<uint8_t>& output) {
@@ -347,7 +358,6 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
             break;
           default:
             std::cout << "PNG reading error: filter type " << aux << " unknown." << std::endl;
-            SDL_FreeFormat(format);
             delete [] pixels;
             return nullptr;
         }
@@ -360,11 +370,11 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
         case 6:
           for (int i = 0; i < height; i++) {
             for (int j = 0; j < width; j++) {
-              Uint8 colorr = get_new_pixel (output);
-              Uint8 colorg = get_new_pixel (output);
-              Uint8 colorb = get_new_pixel (output);
-              Uint8 colora = get_new_pixel (output);
-              pixels[pixels_pos++] = SDL_MapRGBA (format, colorr, colorg, colorb, colora);
+              uint8_t colorr = get_new_pixel (output);
+              uint8_t colorg = get_new_pixel (output);
+              uint8_t colorb = get_new_pixel (output);
+              uint8_t colora = get_new_pixel (output);
+              pixels[pixels_pos++] = (colorr << 24) | (colorg << 16) | (colorb << 8) | colora;
             }
             to_the_next_byte ();
           }
@@ -372,16 +382,15 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
         case 4:
           for (int i = 0; i < height; i++) {
             for (int j = 0; j < width; j++) {
-              Uint8 color = get_new_pixel (output);
-              Uint8 alpha = get_new_pixel (output);
-              pixels[pixels_pos++] = SDL_MapRGBA (format, color, color, color, alpha);
+              uint8_t color = get_new_pixel (output);
+              uint8_t alpha = get_new_pixel (output);
+              pixels[pixels_pos++] = (color << 24) | (color << 16) | (color << 8) | alpha;
             }
             to_the_next_byte ();
           }
           break;
         case 3:
           if (plet_chnk_count != 1)  {
-            SDL_FreeFormat(format);
             delete [] pixels;
             std::cout << "PNG error: PLTE chunk not founded when needed." << std::endl;
             return nullptr;
@@ -390,18 +399,15 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
             for (int j = 0; j < width; j++) {
               uint64_t plet_pos = access_bit_png (&output[0], pos, bitdepth);
               if (plet_pos >= palette.size ()) {
-                SDL_FreeFormat(format);
                 delete [] pixels;
                 std::cout << "PNG error: readed PLTE index of unknown color." << std::endl;
                 return nullptr;
               }
-              pixels[pixels_pos++] = SDL_MapRGBA (
-                format,
-                palette[plet_pos].r,
-                palette[plet_pos].g,
-                palette[plet_pos].b,
-                palette[plet_pos].a
-              );
+              pixels[pixels_pos++] = 
+                (palette[plet_pos].r << 24) | 
+                (palette[plet_pos].g << 16) | 
+                (palette[plet_pos].b << 8) | 
+                 palette[plet_pos].a;
             }
             to_the_next_byte ();
           }
@@ -409,13 +415,14 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
         case 2:
           for (int i = 0; i < height; i++) {
             for (int j = 0; j < width; j++) {
-              Uint8 colorr = get_new_pixel (output);
-              Uint8 colorg = get_new_pixel (output);
-              Uint8 colorb = get_new_pixel (output);
-              pixels[pixels_pos++] = SDL_MapRGBA (
-                format, colorr, colorg, colorb,
-                (has_trns && colorr == bkgc.r && colorg == bkgc.g && colorb == bkgc.b ? 0 : 255)
-              );
+              uint8_t colorr = get_new_pixel (output);
+              uint8_t colorg = get_new_pixel (output);
+              uint8_t colorb = get_new_pixel (output);
+              pixels[pixels_pos++] = 
+                (colorr << 24) | 
+                (colorg << 16) | 
+                (colorb << 8) | 
+                (has_trns && colorr == bkgc.r && colorg == bkgc.g && colorb == bkgc.b ? 0 : 255);
             }
             to_the_next_byte ();
           }
@@ -424,15 +431,16 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
           for (int i = 0; i < height; i++) {
             for (int j = 0; j < width; j++) {
               color = get_new_pixel (output);
-              pixels[pixels_pos++] = SDL_MapRGBA (
-                format, color, color, color, (has_trns && bkgc.r == color ? 0 : 255)
-              );
+              pixels[pixels_pos++] = 
+                (color << 24) | 
+                (color << 16) | 
+                (color << 8) | 
+                (has_trns && bkgc.r == color ? 0 : 255);
             }
             to_the_next_byte ();
           }
           break;
         default:
-          SDL_FreeFormat(format);
           delete [] pixels;
           std::cout << "color type not found." << std::endl;
           return nullptr;
@@ -448,6 +456,7 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
 
       std::vector<uint8_t> pass;
       pass.reserve ((height + 1) * width);
+
       for (int pass_index = 0; pass_index < 7; pass_index++) {
         many = 0;
 
@@ -521,7 +530,6 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
               std::cout 
                 << "PNG reading error: filter type " << aux << " unknown."
                 << std::endl;
-              SDL_FreeFormat(format);
               delete [] pixels;
               return nullptr;
           }
@@ -533,11 +541,11 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
           case 6:
             for (int i = starting_row[pass_index]; i < height; i += row_increment[pass_index]) {
               for (int j = i*width + starting_col[pass_index]; j < (i + 1) * width; j += col_increment[pass_index]) {
-                Uint8 colorr = get_new_pixel (pass);
-                Uint8 colorg = get_new_pixel (pass);
-                Uint8 colorb = get_new_pixel (pass);
-                Uint8 colora = get_new_pixel (pass);
-                pixels[j] = SDL_MapRGBA (format, colorr, colorg, colorb, colora);
+                uint8_t colorr = get_new_pixel (pass);
+                uint8_t colorg = get_new_pixel (pass);
+                uint8_t colorb = get_new_pixel (pass);
+                uint8_t colora = get_new_pixel (pass);
+                pixels[j] = (colorr << 24) | (colorg << 16) | (colorb << 8) | colora;
               }
               to_the_next_byte ();
             }
@@ -545,9 +553,9 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
           case 4:
             for (int i = starting_row[pass_index]; i < height; i += row_increment[pass_index]) {
               for (int j = i*width + starting_col[pass_index]; j < (i + 1) * width; j += col_increment[pass_index]) {
-                Uint8 color = get_new_pixel (pass);
-                Uint8 alpha = get_new_pixel (pass);
-                pixels[j] = SDL_MapRGBA (format, color, color, color, alpha);
+                uint8_t color = get_new_pixel (pass);
+                uint8_t alpha = get_new_pixel (pass);
+                pixels[j] = (color << 24) | (color << 16) | (color << 8) | alpha;
               }
               to_the_next_byte ();
             }
@@ -555,7 +563,6 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
           case 3:
             if (plet_chnk_count != 1)  {
               std::cout << "PNG error: PLTE chunk not founded when needed." << std::endl;
-              SDL_FreeFormat(format);
               delete [] pixels;
               return nullptr;
             }
@@ -563,18 +570,15 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
               for (int j = i*width + starting_col[pass_index]; j < (i + 1) * width; j += col_increment[pass_index]) {
                 uint64_t plet_pos = access_bit_png (&pass[0], pos, bitdepth);
                 if (plet_pos >= palette.size ()) {
-                  SDL_FreeFormat(format);
                   delete [] pixels;
                   std::cout << "PNG error: readed PLTE index of unknown color." << std::endl;
                   return nullptr;
                 }
-                pixels[j] = SDL_MapRGBA (
-                  format, 
-                  palette[plet_pos].r, 
-                  palette[plet_pos].g,
-                  palette[plet_pos].b, 
-                  palette[plet_pos].a
-                );
+                pixels[j] = 
+                  (palette[plet_pos].r << 24) | 
+                  (palette[plet_pos].g << 16) | 
+                  (palette[plet_pos].b << 8) | 
+                   palette[plet_pos].a;
               }
               to_the_next_byte ();
             }
@@ -582,13 +586,14 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
           case 2:
             for (int i = starting_row[pass_index]; i < height; i += row_increment[pass_index]) {
               for (int j = i * width + starting_col[pass_index]; j < (i + 1) * width; j += col_increment[pass_index]) {
-                Uint8 colorr = get_new_pixel (pass);
-                Uint8 colorg = get_new_pixel (pass);
-                Uint8 colorb = get_new_pixel (pass);
-                pixels[j] = SDL_MapRGBA (
-                  format, colorr, colorg, colorb,
-                  (has_trns && colorr == bkgc.r && colorg == bkgc.g && colorb == bkgc.b ? 0 : 255)
-                );
+                uint8_t colorr = get_new_pixel (pass);
+                uint8_t colorg = get_new_pixel (pass);
+                uint8_t colorb = get_new_pixel (pass);
+                pixels[j] = 
+                  (colorr << 24) | 
+                  (colorg << 16) | 
+                  (colorb << 8) | 
+                  (has_trns && colorr == bkgc.r && colorg == bkgc.g && colorb == bkgc.b ? 0 : 255);
               }
               to_the_next_byte ();
             }
@@ -597,15 +602,16 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
             for (int i = starting_row[pass_index]; i < height; i += row_increment[pass_index]) {
               for (int j = i * width + starting_col[pass_index]; j < (i + 1) * width; j += col_increment[pass_index]) {
                 color = get_new_pixel (pass);
-                pixels[j] = SDL_MapRGBA (
-                  format, color, color, color, (has_trns && bkgc.r == color ? 0 : 255)
-                );
+                pixels[j] = 
+                  (color << 24) | 
+                  (color << 16) | 
+                  (color << 8) | 
+                  (has_trns && bkgc.r == color ? 0 : 255);
               }
               to_the_next_byte ();
             }
             break;
           default:
-            SDL_FreeFormat(format);
             delete [] pixels;
             std::cout << "color type not found." << std::endl;
             return nullptr;
@@ -616,6 +622,5 @@ Uint32* charging_PNG_to_memory (const std::string& path, int & width, int & heig
     }
   }
 
-  SDL_FreeFormat(format);
   return pixels;
 }

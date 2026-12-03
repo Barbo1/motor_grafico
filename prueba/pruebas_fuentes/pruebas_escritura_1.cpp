@@ -1,5 +1,6 @@
-#include "../../headers/primitives/global.hpp"
+#include "../../headers/concepts/global.hpp"
 #include "../../headers/concepts/glyph_system.hpp"
+#include "../../headers/concepts/image_modifier.hpp"
 
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_render.h>
@@ -12,14 +13,14 @@
 #include <iostream>
 
 int main () {
+  int error;
   std::string name = "Ventana";
-  Global* glb = Global::create(name, SDL_Color {30, 30, 30, 0});
+  Global* glb = Global::create(name, SDL_Color {30, 30, 30, 0}, 10, 3, &error);
   Arena arena = Arena(1000*1000*8);
 
   bool cont = true;
   SDL_Event event;
 
-  int error;
   /*
     ArianaVioleta-dz2K
     Nostard-Medium
@@ -28,7 +29,7 @@ int main () {
   */
   std::string path = "../fuentes_letras/Nostard-Medium.ttf";
   GlyphsSystem gs (glb, &arena, path, &error);
-  if (error != 0) {
+  if (error < 0) {
     std::exit (-1);
   }
 
@@ -42,31 +43,75 @@ int main () {
   */
 
   uint32_t pos = 0;
-  SDL_Color color_1 = SDL_Color {.r = 255, .g = 0, .b = 255, .a = 255};
-  SDL_Color color_2 = SDL_Color {.r = 255, .g = 255, .b = 255, .a = 255};
-  gs.cache(u'a', 40, color_1);
-  gs.cache(u'b', 40, color_1);
-  gs.cache(u'o', 40, color_1);
-  while (cont) {
-    SDL_Delay(1);
-    glb->begin_render();
-      gs.print (std::u16string(u"ahora se ve mucho mejor."), 40, color_1, Dir2 {0.f, 40.f});
-      gs.print (std::u16string(u"incluso con distintos tamaños."), 30, color_2, Dir2 {0.f, 80.f});
-      gs.print (std::u16string(u"Jovencillo emponzoñado de whisky: ¡que figurota exhibe!"), 20, color_1, Dir2 {0.f, 120.f});
-      //gs.print (letras[pos], 320, color_1, Dir2 {0.f, 0.f});
-      //gs.print(u'ä', 320, Dir2 {0.f, 0.f});
-      //Dir2 res;
-      //res = Dir2(138.38, 76.5).round();
-      //SDL_SetRenderDrawColor(glb->get_render(), 255, 0, 0, 255);
-      //SDL_RenderDrawPoint (glb->get_render(), static_cast<uint64_t>(res.x), static_cast<uint64_t>(res.y));
-      //res = Dir2(134.64, 75.14).round();
-      //SDL_SetRenderDrawColor(glb->get_render(), 0, 255, 0, 255);
-      //SDL_RenderDrawPoint (glb->get_render(), static_cast<uint64_t>(res.x), static_cast<uint64_t>(res.y));
-      //res = Dir2(130.56, 75.14).round();
-      //SDL_SetRenderDrawColor(glb->get_render(), 0, 255, 255, 255);
-      //SDL_RenderDrawPoint (glb->get_render(), static_cast<uint64_t>(res.x), static_cast<uint64_t>(res.y));
+  Visualizer<FIG_CONSTANT> img = ImageModifier::square(40, 200, SDL_Color {255, 255, 255, 255}).cast(glb, &error);
+  
+  glb->begin(&error, &img.texture);
+  if (error < 0) {
+    std::cout << "error comenzando command buffer. Codigo: " << error << "." << std::endl;
+    std::exit(-1);
+  }
+  glb->begin_recording();
+    gs.fill(std::u16string_view(u"hola. como que"), 30, {100, 100, 100, 255}, img, &error);
+    if (error < 0) {
+      std::cout << "error printeando con fill. Codigo: " << error << "." << std::endl;
+      std::exit(-1);
+    }
+    glb->record_present_image_ext(&error);
+    if (error < 0) {
+      std::cout << "error presentando imagenes. Codigo: " << error << "." << std::endl;
+      std::exit(-1);
+    }
+  glb->end_recording();
+  glb->end(&error);
+  if (error < 0) {
+    std::cout << "error finalizado command buffer. Codigo: " << error << "." << std::endl;
+    std::exit(-1);
+  }
 
-    glb->end_render();
+  glb->set_timer();
+  while (cont) {
+    SDL_Delay(16);
+
+    glb->begin(&error);
+    if (error < 0) {
+      std::cout << "error comenzando command buffer. Codigo: " << error << "." << std::endl;
+      std::exit(-1);
+    }
+
+      glb->begin_recording();
+
+        glb->record_image(img.texture, Dir2(200.f, 200.f));
+        gs.print (
+          std::u16string(u"ahora se ve mucho mejor."), 
+          40, 
+          SDL_Color {255, 255, 255, 255}, 
+          Dir2 (400.f, 40.f), 
+          &error
+        );
+        glb->record_present_image_ext(&error);
+
+        //gs.print (std::u16string(u"incluso con distintos tamaños."), 30, color_2, Dir2 {0.f, 80.f});
+        //gs.print (std::u16string(u"Jovencillo emponzoñado de whisky: ¡que figurota exhibe!"), 20, color_1, Dir2 {0.f, 120.f});
+        //gs.print (letras[pos], 320, color_1, Dir2 {0.f, 0.f});
+        //gs.print(u'ä', 320, Dir2 {0.f, 0.f});
+        //Dir2 res;
+        //res = Dir2(138.38, 76.5).round();
+        //SDL_SetRenderDrawColor(glb->get_render(), 255, 0, 0, 255);
+        //SDL_RenderDrawPoint (glb->get_render(), static_cast<uint64_t>(res.x), static_cast<uint64_t>(res.y));
+        //res = Dir2(134.64, 75.14).round();
+        //SDL_SetRenderDrawColor(glb->get_render(), 0, 255, 0, 255);
+        //SDL_RenderDrawPoint (glb->get_render(), static_cast<uint64_t>(res.x), static_cast<uint64_t>(res.y));
+        //res = Dir2(130.56, 75.14).round();
+        //SDL_SetRenderDrawColor(glb->get_render(), 0, 255, 255, 255);
+        //SDL_RenderDrawPoint (glb->get_render(), static_cast<uint64_t>(res.x), static_cast<uint64_t>(res.y));
+
+      glb->end_recording();
+
+    glb->end(&error);
+    if (error < 0) {
+      std::cout << "error finalizado command buffer. Codigo: " << error << "." << std::endl;
+      std::exit(-1);
+    }
 
     /* Evaluacion de perifericos. */
     if (SDL_PollEvent(&event)) {
@@ -87,5 +132,7 @@ int main () {
           break;
       }
     }
+  
+    glb->set_timer();
   } 
 }
