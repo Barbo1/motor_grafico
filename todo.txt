@@ -156,6 +156,15 @@
         | | + capacidad de reconocer numeros,
         | | + capacidad de reconocer booleanos,
         | | + capacidad de reconocer string,
+ | | + errores :
+        | | + (en el juego con balas) cuando se van los enemigos para arriba como que no se sobreponen 
+              unos objetos que no existen.
+        | | + (en el juego con balas) algunas veces las luces se les apagan un triangulo.
+        | | + en los printeos de letras, el hecho de redondear parece que genera el problema de la muestra
+              de letras, que hace que parezcan cortadas de alguna manera, seguramente es un problema de
+              vulkan.
+        |V| + cambiar GlyphSystem para que el printeo de informacion no dependa de meta.
+        | | + corregir problemas de velocidad que no se hace 0 cuando colisionan.
  | | - mejoras en el codigo: 
         |X| + verificar si <cuchar> sirve para hacer la transformacion de string a u16string.
         | | + re-implementar.
@@ -184,7 +193,6 @@
             previo de los tipos de datos que tengan este comportamiento. Como minimo, voy a necesitar para los 
             proyectiles(cuando los programe).
         |V| + corregir bug de finalizacion y de printeo de luces.
- | | - corregir problemas de velocidad que no se hace 0 cuando colisionan.
  | | - hacer test_and_resolve_collition para ahorrar operaciones.
  | | - re-implementar de nuevo el descompresor de imagenes png.
  | | - clase para manejo de:

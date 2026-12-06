@@ -2,7 +2,6 @@
 #include "../../../../headers/primitives/math.hpp"
 #include <cstdint>
 #include <utility>
-#include <iostream>
 
 void GuiComponent::test (int* error) {
   *error = 0;

@@ -64,7 +64,12 @@ class GlyphsSystem {
     Arena* arena;
 
     // already cached glyphs.
-    std::map<uint64_t, Visualizer<FIG_CONSTANT>> cached_glyphs;
+    struct cached_glyph_info {
+      Visualizer<FIG_CONSTANT> image;
+      std::pair<Dir2, Dir2> bounding_box;
+      float left_bearing;
+    };
+    std::map<uint64_t, cached_glyph_info> cached_glyphs;
     std::vector<float> advance_widths;
 
     // glyphs metadata.
@@ -77,15 +82,10 @@ class GlyphsSystem {
     bool is_meta;
 
     SDL_Surface* raster(char16_t, uint16_t, SDL_Color) const;
-    static uint64_t get_key(char16_t, uint16_t, Uint32);
+    static uint64_t get_key(char16_t, uint16_t, SDL_Color);
     
   public:
-    /* the contructor receives the Global state and the path to the ttf file. 
-     * The returning parameter 'error' could be:
-     *  + -1 or -2 for sequential file reader errors,
-     *  + -3 for present information missmatching whats expected,
-     *  + -4 for information not present in the file,
-     *  + -5 inconsistencies between inner information,.
+    /* the contructor receives the Global state and the path to the ttf file.
      * */
     GlyphsSystem (Global* glb, Arena* arena, std::string path, int* error);
     ~GlyphsSystem ();
@@ -96,18 +96,9 @@ class GlyphsSystem {
     uint32_t print (char16_t, uint16_t, SDL_Color, Dir2, int*);
     uint32_t print (std::u16string_view, uint16_t, SDL_Color, Dir2, int*);
 
-    /* functions meant to print a letter or string in a new texture. 
-     * It needs to be out of begin-end. 
+    /* function meant to print string in a new texture. It needs to be out 
+     * of begin-end. 
      * */
-    // not implemented.
-    Visualizer<FIG_CONSTANT> image (
-      char16_t, 
-      uint16_t, 
-      SDL_Color, 
-      Dir2, 
-      int*, 
-      SDL_Color* = nullptr
-    );
     Visualizer<FIG_CONSTANT> image (
       std::u16string_view, 
       uint16_t, 
@@ -117,10 +108,9 @@ class GlyphsSystem {
       SDL_Color* = nullptr
     );
 
-    /* functions meant to print a letter or string in a given image. 
-     * It only makes recordings of ext images. 
+    /* function meant to print string in a given image. It only makes recordings 
+     * of ext images. 
      * */
-    float fill (char16_t, uint16_t, SDL_Color, Dir2, int*); // not implemented.
     float fill (
       std::u16string_view, 
       uint16_t, 
@@ -142,7 +132,7 @@ class GlyphsSystem {
     void clear_glyph (char16_t, uint16_t, SDL_Color);
 
     /* clears the metadata of the characters, leaving more space but making 
-     * impossible to raster new ones. 
+     * impossible to rasterize new ones. 
      * */
     void clear_meta ();
 

@@ -360,7 +360,7 @@ int main () {
 
   // general information in the program.
 
-  float player_vel = 2.2f;
+  float player_vel = 0.2f;
   float amplitud_pos_margin = 0.365f; // max = 0.365f
   float shot_aperture_angle = M_PI / 18.f;
   float bullet_velocity_norm = 1.7f;
@@ -380,6 +380,7 @@ int main () {
   
   glb->set_timer();
   while (cont) {
+    SDL_Delay(16);
 
     /* Evaluacion de eventos. */
     while (SDL_PollEvent(&event));
@@ -399,15 +400,15 @@ int main () {
       x_mouse, 
       y_mouse
     );
+    float a = glb->get_time();
+    aux_time_1 += 1.f;
+    avg_time_1 += a;
 
     // calculating the metrics to show in the screen.
     if (literaly_one_second == 0) {
       std::u16string aux_str = intToU16String(many_bullets) + u" : " + intToU16String(max_bullet_quantity);
       label_1.set_text(aux_str);
 
-      float a = glb->get_time();
-      aux_time_1 += 1.f;
-      avg_time_1 += a;
       std::u16string aux_str_3 = u"tiempo: " + floatToU16String(a) + u", avg: " + floatToU16String(avg_time_1 / aux_time_1);
       label_2.set_text(aux_str_3);
 

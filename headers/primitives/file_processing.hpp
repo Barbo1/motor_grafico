@@ -183,18 +183,19 @@ class JSONParser {
     DynamicalArena* darena;
 
   public:
-    JSONParser (std::string path, DynamicalArena* darena);
+    JSONParser (std::string path, DynamicalArena* darena, int* error);
     ~JSONParser ();
+
+    void begin_reading ();
 
     void push_current ();
     void pop_top ();
+
     void access_method (std::string method_name);
     void access_array (uint64_t index);
     
     uint8_t get_type ();
     bool get_bool ();
-    uint64_t get_int ();
-    double get_double ();
-    float get_float ();
-    std::string get_string ();
+    double get_number ();
+    std::u16string_view get_string ();
 };

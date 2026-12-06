@@ -65,7 +65,7 @@ class DynamicalArena {
       } else if constexpr (std::is_same_v<T, JsonTreeNode>) {
         if (this->freed_jtn != nullptr) {
           JsonTreeNode* current = this->freed_jtn;
-          this->freed_jtn = this->freed_jtn->sibling;
+          this->freed_jtn = this->freed_jtn->next_level;
           return current;
         }
       } else if constexpr (std::is_same_v<T, WordSetNode>) {
@@ -108,7 +108,7 @@ class DynamicalArena {
         }
       } else if constexpr (std::is_same_v<T, JsonTreeNode>) {
         if (obj != nullptr) {
-          obj->sibling = this->freed_jtn;
+          obj->next_level = this->freed_jtn;
           this->freed_jtn = obj;
         }
       } else if constexpr (std::is_same_v<T, WordSetNode>) {

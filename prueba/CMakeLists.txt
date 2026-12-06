@@ -1,4 +1,4 @@
-add_executable (fin ./prueba_juego_con_balas.cpp)
+add_executable (fin ./pruebas_json/prueba_2.cpp)
 target_include_directories (fin PRIVATE ${CMAKE_SOURCE_DIR}/headers)
 target_link_libraries (fin PRIVATE 
   objsrc_primitives

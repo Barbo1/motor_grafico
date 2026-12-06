@@ -70,7 +70,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
   }
 
   this->mapping = std::map<char16_t, uint16_t> ();
-  this->cached_glyphs = std::map<uint64_t, Visualizer<FIG_CONSTANT>> ();
+  this->cached_glyphs = std::map<uint64_t, cached_glyph_info> ();
   this->glyphs = std::vector<ttf_glyph_data> ();
   this->glb = glb;
 
@@ -253,7 +253,7 @@ GlyphsSystem::GlyphsSystem (Global* glb, Arena* arena, std::string path, int* er
 
   this->is_meta = true;
   this->mapping.insert ({0, 0});
-  this->cached_glyphs.insert ({0, Visualizer<FIG_CONSTANT>()});
+  this->cached_glyphs.insert ({0, cached_glyph_info{}});
   this->glyphs.resize (number_glyphs + 1);
   this->glyphs[0] = ttf_glyph_data {
     .raster_information = ttf_glyph_simple_data { 

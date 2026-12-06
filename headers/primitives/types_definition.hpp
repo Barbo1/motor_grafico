@@ -3,6 +3,7 @@
 #include "./vectors.hpp"
 #include <vector>
 #include <cstdint>
+#include <string>
 
 // enums
 
@@ -127,8 +128,8 @@ struct FirstLevelElement {
 };
 
 struct JsonTreeNode {
-  JsonTreeNode * son;
-  JsonTreeNode * sibling;
+  JsonTreeNode * next_level;
+  char16_t* str_value;
   uint64_t single_value;
   uint8_t type;
 };

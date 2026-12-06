@@ -22,14 +22,14 @@ para el calculo de la union de las luces:
 para json:
   -puede tener objetos, arreglos, numeros, strings, booleano(false, true), nulo
     + los codifico asi con 3 bits: 
-      -> nulo -> 0,
-      -> booleano -> 1,
-      -> numero -> 2
-      -> nada --------
-      -> string -> 4
-      -> arreglo -> 5
-      -> objeto -> 6
-      -> nada --------
+      -> nulo     -> 0
+      -> bool     -> 1
+      -> numero   -> 2
+      -> string   -> 3
+      -> method   -> 4
+      -> arreglo  -> 5
+      -> objeto   -> 6
+      -> root     -> 7
     pueden haber: 
       + '[', ']', '{', '}', ',', ':', '"'
       + separaciones: x20, x09, x0A, x0D,
